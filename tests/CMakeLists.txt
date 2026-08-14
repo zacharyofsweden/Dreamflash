@@ -30,6 +30,11 @@ target_compile_definitions(bmoe_think_control_test PRIVATE
     BMOE_TMPL_GEMMA4="${_tmpl_dir}/google-gemma-4-31B-it.jinja")
 add_test(NAME think_control COMMAND bmoe_think_control_test)
 
+# Three-tier expert source test.
+add_executable(bmoe_three_tier_test three_tier_test.cpp)
+target_link_libraries(bmoe_three_tier_test PRIVATE bmoe_core)
+add_test(NAME three_tier COMMAND bmoe_three_tier_test)
+
 # validate() unit tests (issue #51 + the pre-existing rules). Pure config, no model — runs
 # unconditionally, and makes good on config.h's "unit-tested" claim.
 add_executable(bmoe_config_test config_test.cpp)
