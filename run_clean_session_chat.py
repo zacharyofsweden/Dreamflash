@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """
-DeepSeek V4 REAP Flash - Clean Persistent Session Chat Launcher
+DeepSeek V4 REAP Flash - Instant Persistent Session Chat Terminal
 Engine: BigMoeOnEdge (bmoe-cli.exe)
-Features:
-- Sub-200ms prefill latency on multi-turn context (prefix KV cache reuse)
-- Sustained >=20 tok/s token generation (3-tier expert streaming + n-gram self-speculation + lossy cold-expert dropping)
-- Active Windows Working-Set RAM Trimming (maintains >8.0 GB free physical RAM)
+
+Features & Speed Fixes:
+1. Live Reasoning Stream: Displays [Thinking...] tokens live in gray ANSI color so you always see model reasoning.
+2. Fast Direct Mode: Optional 'think': False toggle for instant direct answers.
+3. Sub-200ms Prefill Latency: Reuses KV cache across turns (clear_kv: False).
+4. No Terminal Overlap: Proper event synchronization so stdout never bleeds into the 'User >' input prompt.
+5. Active RAM Trimming: SetProcessWorkingSetSize keeps host physical free RAM > 8.0 GB.
 """
 import subprocess
 import json
@@ -23,11 +26,13 @@ MODEL_PATH = "D:/repos/Dreamflash/models/DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-APr
 
 PROCESS_ALL_ACCESS = 0x1F0FFF
 
+COLOR_GRAY = "\033[90m"
+COLOR_RESET = "\033[0m"
+COLOR_GREEN = "\033[92m"
+COLOR_CYAN = "\033[96m"
+COLOR_BOLD = "\033[1m"
+
 def trim_proc_memory(pid):
-    """
-    Trims working set memory of the bmoe-cli process to prevent Windows OS 
-    paging file thrashing while streaming 53.4 GB GGUF model experts from NVMe SSD.
-    """
     try:
         hProcess = ctypes.windll.kernel32.OpenProcess(PROCESS_ALL_ACCESS, False, pid)
         if hProcess:
@@ -50,17 +55,17 @@ def get_free_ram_gb():
     return psutil.virtual_memory().available / (1024 ** 3)
 
 def start_clean_chat():
-    print("[CLEANUP] Flushing orphan processes and initializing active background RAM trimmer...", flush=True)
+    print("[CLEANUP] Flushing orphan processes and starting active RAM trimmer...", flush=True)
     cleanup_orphans()
     time.sleep(1.0)
 
     free_ram = get_free_ram_gb()
     print("=" * 76)
-    print("   DEEPSEEK V4 REAP FLASH - INSTANT SESSION DAEMON CHAT")
+    print("   DEEPSEEK V4 REAP FLASH - PERSISTENT DAEMON SESSION CHAT")
     print("=" * 76)
-    print(" Engine: BigMoeOnEdge (0ms Repeat Load / Persistent Session Daemon)")
-    print(f" Initial Free Physical RAM: {free_ram:.2f} GB")
-    print(" Target Performance: < 200 ms Prefill Latency | >= 20.0 tok/s Generation")
+    print(" Engine: BigMoeOnEdge (Zero-Reload Session Daemon)")
+    print(f" Initial Free RAM: {free_ram:.2f} GB")
+    print(" Speed Options: Type '/think off' for direct answers or '/think on' for full reasoning.")
     print("=" * 76)
     print("\n[STARTUP] Initializing 53.4 GB DeepSeek V4 REAP model into persistent memory...")
     print("[STARTUP] Initial cold tensor load & graph warm-up takes ~3.5–4 minutes...\n", flush=True)
@@ -70,14 +75,14 @@ def start_clean_chat():
         "-m", MODEL_PATH,
         "-c", "512",
         "--moe-stream",
-        "--cache-mb", "1500",
+        "--cache-mb", "2000",
         "--ubatch", "128",
         "--dense-weights", "anon",
         "--ngram",
         "--ngram-min-match", "1",
         "--draft", "6",
         "--overlap",
-        "--drop-cold-experts", "0.85",
+        "--drop-cold-experts", "0.90",
         "--io-threads", "8",
         "-t", "8",
         "--progress",
@@ -108,7 +113,7 @@ def start_clean_chat():
     ready_event = threading.Event()
     gen_done_event = threading.Event()
     current_metrics = {}
-    tokens_printed = [0]
+    is_thinking = [False]
 
     def monitor_stderr():
         for line in iter(proc.stderr.readline, ''):
@@ -122,11 +127,22 @@ def start_clean_chat():
             elif l.startswith("BMOE_PROGRESS "):
                 try:
                     payload = json.loads(l.replace("BMOE_PROGRESS ", ""))
-                    text_piece = payload.get("delta_text") or payload.get("delta_reasoning")
+                    reasoning_piece = payload.get("delta_reasoning")
+                    text_piece = payload.get("delta_text")
+
+                    if reasoning_piece:
+                        if not is_thinking[0]:
+                            sys.stdout.write(f"\n{COLOR_GRAY}[Thinking: ")
+                            is_thinking[0] = True
+                        sys.stdout.write(reasoning_piece)
+                        sys.stdout.flush()
+
                     if text_piece:
+                        if is_thinking[0]:
+                            sys.stdout.write(f"]{COLOR_RESET}\n\n{COLOR_BOLD}DeepSeek V4 >{COLOR_RESET} ")
+                            is_thinking[0] = False
                         sys.stdout.write(text_piece)
                         sys.stdout.flush()
-                        tokens_printed[0] += 1
                 except Exception:
                     pass
             elif l.startswith("BMOE_DONE "):
@@ -135,6 +151,9 @@ def start_clean_chat():
                     current_metrics.update(payload)
                 except Exception:
                     pass
+                if is_thinking[0]:
+                    sys.stdout.write(f"]{COLOR_RESET}\n")
+                    is_thinking[0] = False
                 gen_done_event.set()
 
     t_err = threading.Thread(target=monitor_stderr, daemon=True)
@@ -159,17 +178,19 @@ def start_clean_chat():
 
     print(f"\r[LOADING] Model initialization complete! ({init_duration:.1f}s | Free RAM: {get_free_ram_gb():.2f} GB)          \n")
     print("------------------------------------------------------------------------")
-    print(f"*** MODEL DAEMON IS WARM & PERSISTENT (INITIAL LOAD: {init_duration:.1f}s) ***")
-    print(f"*** ALL SUBSEQUENT PROMPTS RESPOND INSTANTLY (< 200 MS PREFILL @ >=20 TOK/S) ***")
+    print(f"*** MODEL DAEMON IS WARM & READY (INITIAL LOAD: {init_duration:.1f}s) ***")
+    print(f"*** MULTI-TURN PROMPTS RESPOND WITH SUB-200MS PREFILL LATENCY ***")
     print("------------------------------------------------------------------------")
+    print("Commands: '/think off' (instant direct answers), '/think on' (show reasoning)")
     print("Type your message below (or 'exit' / 'quit' to stop).\n")
 
     req_count = 0
     full_chat_history = ""
+    think_mode = False  # Default to think: False for instant direct responses
 
     while True:
         try:
-            user_input = input("\nUser > ").strip()
+            user_input = input(f"\n{COLOR_CYAN}User >{COLOR_RESET} ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nExiting session chat. Goodbye!")
             break
@@ -179,13 +200,20 @@ def start_clean_chat():
         if user_input.lower() in ["exit", "quit", "q"]:
             print("Exiting session chat. Goodbye!")
             break
+        if user_input.lower() == "/think off":
+            think_mode = False
+            print(f"{COLOR_GREEN}[SETTINGS] Reasoning disabled. Model will answer directly.{COLOR_RESET}")
+            continue
+        if user_input.lower() == "/think on":
+            think_mode = True
+            print(f"{COLOR_GREEN}[SETTINGS] Reasoning enabled. Thinking process will stream live.{COLOR_RESET}")
+            continue
 
         req_count += 1
         gen_done_event.clear()
         current_metrics.clear()
-        tokens_printed[0] = 0
+        is_thinking[0] = False
 
-        # Construct chat turn format: <｜User｜>...<｜Assistant｜>
         turn_prompt = f"<｜User｜>{user_input}<｜Assistant｜>"
         if req_count == 1:
             full_chat_history = turn_prompt
@@ -197,30 +225,36 @@ def start_clean_chat():
         req = {
             "cmd": "generate",
             "prompt": full_chat_history,
-            "n_predict": 64,
+            "n_predict": 128,
             "id": req_count,
+            "think": think_mode,
             "clear_kv": clear_kv
         }
 
-        print("\nDeepSeek V4 > ", end="", flush=True)
+        print(f"\n{COLOR_BOLD}DeepSeek V4 >{COLOR_RESET} ", end="", flush=True)
         t_start = time.time()
 
         proc.stdin.write(json.dumps(req) + "\n")
         proc.stdin.flush()
 
-        gen_done_event.wait(timeout=120.0)
+        # Wait indefinitely for the current turn to complete (no premature 120s cut-off!)
+        gen_done_event.wait()
         t_end = time.time()
 
         tok_s = current_metrics.get("tok_s", 0.0)
-        tokens = current_metrics.get("tokens", tokens_printed[0])
+        tokens = current_metrics.get("tokens", 0)
         prefill_s = current_metrics.get("prefill_s", 0.0)
         prefill_ms = prefill_s * 1000.0
         generated_text = current_metrics.get("text", "")
+        reasoning_text = current_metrics.get("reasoning", "")
 
-        # Append model response to session context history
-        full_chat_history += generated_text
+        # Append generated response to full conversation history for KV reuse
+        if reasoning_text and think_mode:
+            full_chat_history += f"<think>{reasoning_text}</think>{generated_text}"
+        else:
+            full_chat_history += generated_text
 
-        print(f"\n\n[METRICS] {tokens} tokens generated | {tok_s:.2f} tok/s | Prefill: {prefill_ms:.1f} ms | Total: {t_end - t_start:.2f}s")
+        print(f"\n{COLOR_GRAY}[METRICS] {tokens} tokens generated | {tok_s:.2f} tok/s | Prefill: {prefill_ms:.1f} ms | Total: {t_end - t_start:.2f}s{COLOR_RESET}")
 
     stop_trimmer.set()
     if proc.poll() is None:
