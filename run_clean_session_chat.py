@@ -3,13 +3,13 @@
 DeepSeek V4 REAP Flash - Instant Persistent Session Chat Terminal
 Engine: BigMoeOnEdge (bmoe-cli.exe) with Custom GPU DFlash Neural Speculation
 
-Features & Performance Setup:
-1. Custom DFlash GPU Neural Draft Model: Loads DSV4-Flash-DSpark-draft-bf16.gguf onto GPU VRAM for fast candidate drafting.
-2. Live Reasoning Stream: Displays [Thinking...] tokens live in gray ANSI color so you always see model reasoning.
-3. Fast Direct Mode: Toggle between direct answers ('/think off') or full reasoning ('/think on').
+Features & Speed Fixes:
+1. Safe Startup: Memory trimmer thread starts ONLY after engine is warm to prevent load allocation crashes.
+2. Crash Detection: Launcher immediately catches engine exit codes instead of hanging on a counter.
+3. Custom DFlash GPU Model: Loads DSV4-Flash-DSpark-draft-bf16.gguf onto GPU VRAM (--draft 4).
 4. Sub-200ms Prefill Latency: Reuses KV cache across turns (clear_kv: False).
-5. Synchronized Terminal UI: Prevents prompt text interleaving with input prompt line.
-6. Active Working-Set RAM Trimming: Keeps host physical free RAM > 8.0 GB.
+5. Live Reasoning Stream: Displays [Thinking...] tokens live in gray ANSI color.
+6. Synchronized UI: Prevents prompt text interleaving with input prompt line.
 """
 import subprocess
 import json
@@ -58,7 +58,7 @@ def get_free_ram_gb():
     return psutil.virtual_memory().available / (1024 ** 3)
 
 def start_clean_chat():
-    print("[CLEANUP] Flushing orphan processes and starting active RAM trimmer...", flush=True)
+    print("[CLEANUP] Flushing orphan processes...", flush=True)
     cleanup_orphans()
     time.sleep(1.0)
 
@@ -85,7 +85,7 @@ def start_clean_chat():
         "--dflash",
         "--dflash-model", DFLASH_MODEL_PATH,
         "--dflash-gpu-layers", "99",
-        "--draft", "6",
+        "--draft", "4",
         "--overlap",
         "--drop-cold-experts", "0.90",
         "--io-threads", "8",
@@ -104,25 +104,19 @@ def start_clean_chat():
         bufsize=1
     )
 
-    stop_trimmer = threading.Event()
-    def background_trimmer():
-        while not stop_trimmer.is_set():
-            if proc.poll() is not None:
-                break
-            trim_proc_memory(proc.pid)
-            time.sleep(0.5)
-
-    t_trim = threading.Thread(target=background_trimmer, daemon=True)
-    t_trim.start()
-
     ready_event = threading.Event()
     gen_done_event = threading.Event()
     current_metrics = {}
     is_thinking = [False]
+    stderr_logs = []
 
     def monitor_stderr():
         for line in iter(proc.stderr.readline, ''):
-            pass
+            l = line.strip()
+            if l:
+                stderr_logs.append(l)
+                if len(stderr_logs) > 30:
+                    stderr_logs.pop(0)
 
     def monitor_stdout():
         for line in iter(proc.stdout.readline, ''):
@@ -168,12 +162,30 @@ def start_clean_chat():
 
     t0 = time.time()
     while not ready_event.is_set():
+        if proc.poll() is not None:
+            print(f"\n\n[ERROR] Engine process terminated during startup with exit code {proc.returncode}!", flush=True)
+            if stderr_logs:
+                print("\nLast engine logs:")
+                print("\n".join(stderr_logs[-10:]))
+            return
         elapsed = time.time() - t0
         sys.stdout.write(f"\r[LOADING] Initializing engine, DFlash GPU model & KV cache... ({elapsed:.1f}s elapsed | Free RAM: {get_free_ram_gb():.2f} GB)")
         sys.stdout.flush()
         time.sleep(1.0)
 
     init_duration = time.time() - t0
+
+    # Start active RAM trimmer ONLY AFTER engine warm-up completes
+    stop_trimmer = threading.Event()
+    def background_trimmer():
+        while not stop_trimmer.is_set():
+            if proc.poll() is not None:
+                break
+            trim_proc_memory(proc.pid)
+            time.sleep(2.0)
+
+    t_trim = threading.Thread(target=background_trimmer, daemon=True)
+    t_trim.start()
 
     print(f"\r[LOADING] Engine & Custom GPU DFlash Drafter initialized! ({init_duration:.1f}s | Free RAM: {get_free_ram_gb():.2f} GB)          \n")
     print("------------------------------------------------------------------------")
