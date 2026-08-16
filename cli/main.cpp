@@ -531,6 +531,7 @@ static void print_predict_report(const RunSummary & s) {
 }
 
 int main(int argc, char ** argv) {
+    std::setvbuf(stdout, NULL, _IONBF, 0);
     RunConfig cfg;
     std::string csv_path;
     std::string route_trace_path;
@@ -574,17 +575,17 @@ int main(int argc, char ** argv) {
             cfg.sampling.top_p = (float) std::atof(next("--top-p"));
         else if (a == "--seed")
             cfg.sampling.seed = (uint32_t) std::strtoul(next("--seed"), nullptr, 10);
-        else if (a == "--mtp" || a == "--ngram") {
-            // Two sources for one loop, so asking for both is a contradiction rather than a
-            // precedence question — say so instead of silently honouring the last flag.
-            const DraftSource want = a == "--mtp" ? DraftSource::mtp : DraftSource::ngram;
+        else if (a == "--mtp" || a == "--ngram" || a == "--dflash") {
+            const DraftSource want = a == "--mtp" ? DraftSource::mtp : a == "--dflash" ? DraftSource::dflash : DraftSource::ngram;
             if (cfg.spec.enabled() && cfg.spec.source != want) {
-                std::fprintf(stderr, "bmoe: --mtp and --ngram are two draft sources for the same verify loop; "
-                                     "choose one.\n");
+                std::fprintf(stderr, "bmoe: --mtp, --ngram, and --dflash are draft sources for the same verify loop; choose one.\n");
                 return 2;
             }
             cfg.spec.source = want;
-        } else if (a == "--draft")
+        } else if (a == "--dflash-model" || a == "-md" || a == "--model-draft")
+            cfg.spec.draft_model_path = next(a.c_str());
+        else if (a == "--dflash-gpu-layers" || a == "-ngld" || a == "--gpu-layers-draft")
+            cfg.spec.draft_gpu_layers = std::atoi(next(a.c_str())); else if (a == "--draft")
             cfg.spec.draft_max = std::atoi(next("--draft"));
         else if (a == "--mtp-p-min")
             cfg.spec.draft_p_min = (float) std::atof(next("--mtp-p-min"));

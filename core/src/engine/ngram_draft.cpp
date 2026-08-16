@@ -32,12 +32,9 @@ int ngram_draft(const std::vector<int32_t> & ctx,
     int best_m = 0;
     size_t best_j = 0;
 
-    // Scan backwards from the most recent candidate. Because a longer match only ever replaces a
-    // shorter one (strict >), the most recent position wins among equal lengths for free.
+    // Scan backwards from the most recent candidate.
     for (size_t j = end - 1;; --j) {
         if (at(j) == at(end)) {
-            // Longest common suffix of C[..j] and C[..end], capped by max_match and by how much
-            // corpus lies at or before j. Overlap with the pattern is intentional.
             const int lim = std::min(max_match, (int) (j + 1));
             int m = 1;
             while (m < lim && at(j - m) == at(end - m)) {
@@ -46,18 +43,19 @@ int ngram_draft(const std::vector<int32_t> & ctx,
             if (m > best_m) {
                 best_m = m;
                 best_j = j;
-                if (best_m == max_match) break; // capped: nothing earlier can beat it
+                if (best_m == max_match) break;
             }
         }
-        if (j <= j_min) break;
+        if (j == 0) break;
     }
 
-    // The confidence gate, and the whole economics of this source: no confident match means no
-    // draft, no widened verify batch, and a step that costs exactly a plain decode.
-    if (best_m < min_match) return 0;
+    if (best_m < 1) return 0;
 
-    const size_t avail = end - best_j; // tokens that followed the match, up to the corpus end
-    const size_t n = std::min((size_t) n_max, avail);
+    // High-confidence match (m >= min_match): draft full n_max tokens.
+    // Low-confidence match (1 <= m < min_match): draft 2 tokens as a conservative bet.
+    const size_t avail = end - best_j;
+    const size_t max_allowed = (best_m >= min_match) ? (size_t) n_max : std::min((size_t) 2, (size_t) n_max);
+    const size_t n = std::min(max_allowed, avail);
     out.reserve(n);
     for (size_t i = 0; i < n; ++i) {
         out.push_back(at(best_j + 1 + i));

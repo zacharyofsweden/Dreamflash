@@ -223,9 +223,10 @@ struct MoeStreamConfig {
 // Where the draft tokens of a self-speculative step come from. The verify half of the loop is
 // identical for both sources; only the producer differs, and with it what a draft costs.
 enum class DraftSource {
-    none,  // no speculation: one token per decode
-    mtp,   // the model's own trained multi-token-prediction head (needs the nextn block)
-    ngram, // prompt-lookup over prompt + generated tokens (needs nothing from the model)
+    none,   // no speculation: one token per decode
+    mtp,    // the model's own trained multi-token-prediction head (needs the nextn block)
+    ngram,  // prompt-lookup over prompt + generated tokens (needs nothing from the model)
+    dflash, // DFlash block-diffusion neural draft model (loaded onto GPU VRAM)
 };
 
 // Self-speculative decoding: draft draft_max continuation tokens, then verify all of them in ONE
@@ -282,12 +283,16 @@ struct SpecConfig {
     // making every step scan its full length for no additional selectivity.
     int ngram_max_match = 12;
 
+    std::string draft_model_path;
+    int draft_gpu_layers = 99;
+
     static constexpr int draft_max_limit = 8;
     static constexpr int ngram_match_limit = 64;
 
     bool enabled() const { return source != DraftSource::none; }
     bool is_mtp() const { return source == DraftSource::mtp; }
     bool is_ngram() const { return source == DraftSource::ngram; }
+    bool is_dflash() const { return source == DraftSource::dflash; }
 };
 
 // A full run: model, prompt, decoding, streaming, telemetry.

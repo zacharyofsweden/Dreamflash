@@ -244,6 +244,7 @@ struct Session::Impl {
     // The n-gram source has no equivalent state: it drafts from the token history alone, which is
     // why it costs no context, no memory and no expert read. Everything below this pair is shared by
     // both sources, because the verify half of the loop does not care who drafted.
+    std::unique_ptr<llama_model, void (*)(llama_model *)> model_dft{nullptr, llama_model_free};
     std::unique_ptr<llama_context, void (*)(llama_context *)> ctx_dft{nullptr, llama_free};
     common_speculative_ptr mtp;
     // Serves both roles on the speculative path, never both at once: a prefill chunk (up to
@@ -330,6 +331,7 @@ struct Session::Impl {
         mtp.reset();
         if (mtp_batch_owned) llama_batch_free(mtp_batch);
         ctx_dft.reset();
+        model_dft.reset();
         ctx.reset();
         hook.reset();
         model.reset();
@@ -535,6 +537,22 @@ std::unique_ptr<Session> Session::open(const SessionConfig & cfg,
         if (!ctx_dft) return fail("failed to create the MTP draft context");
         im.ctx_dft.reset(ctx_dft);
         llama_set_n_threads(ctx_dft, cfg.n_threads, cfg.n_threads);
+    } else if (cfg.spec.is_dflash()) {
+        llama_model_params mparams = llama_model_default_params();
+        mparams.n_gpu_layers = cfg.spec.draft_gpu_layers;
+        llama_model * model_dft = llama_model_load_from_file(cfg.spec.draft_model_path.c_str(), mparams);
+        if (!model_dft) return fail("failed to load DFlash draft model from " + cfg.spec.draft_model_path);
+        im.model_dft.reset(model_dft);
+
+        llama_context_params dparams = cparams;
+        dparams.ctx_type = LLAMA_CONTEXT_TYPE_DEFAULT;
+        dparams.ctx_other = ctx;
+        dparams.n_rs_seq = 0;
+        dparams.n_ubatch = (uint32_t) std::max(cfg.spec.draft_max + 1, mtp_draft_ubatch);
+        llama_context * ctx_dft = llama_init_from_model(model_dft, dparams);
+        if (!ctx_dft) return fail("failed to create DFlash draft context");
+        im.ctx_dft.reset(ctx_dft);
+        llama_set_n_threads(ctx_dft, cfg.n_threads, cfg.n_threads);
     }
 
     // Opt-in sampling. temp <= 0 leaves smpl null and the decode loop on argmax — the deterministic
@@ -564,20 +582,16 @@ std::unique_ptr<Session> Session::open(const SessionConfig & cfg,
     // Built before the capture warm-up on purpose: the driver's constructor turns on nextn
     // extraction for both contexts, which is what the target graph looks like for the rest of the
     // session. Capturing the graph it actually runs beats capturing the one it briefly had.
-    if (cfg.spec.is_mtp()) {
+    if (cfg.spec.is_mtp() || cfg.spec.is_dflash()) {
         common_params_speculative sp;
-        sp.types = {COMMON_SPECULATIVE_TYPE_DRAFT_MTP};
+        sp.types = {cfg.spec.is_mtp() ? COMMON_SPECULATIVE_TYPE_DRAFT_MTP : COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH};
         sp.draft.n_max = cfg.spec.draft_max;
         sp.draft.n_min = 0; // never skip a whole draft; width is bounded by n_max and p_min below
-        // The head's own confidence floor for continuing to draft. At 0 (the default) it drafts
-        // n_max tokens however unsure it is, which is what the host was measured at; above 0 the
-        // width becomes adaptive per step. See SpecConfig::draft_p_min for why that pays twice on a
-        // streamed device.
         sp.draft.p_min = cfg.spec.draft_p_min;
-        sp.draft.ctx_tgt = ctx; // self-speculation: one model, two contexts over it
+        sp.draft.ctx_tgt = ctx; // target context
         sp.draft.ctx_dft = im.ctx_dft.get();
         im.mtp.reset(common_speculative_init(sp, /*n_seq*/ 1));
-        if (!im.mtp) return fail("failed to initialise MTP speculative decoding");
+        if (!im.mtp) return fail("failed to initialise speculative decoding");
     }
 
     // The wide verify batch belongs to the loop, not to a source: whoever drafted, the target is
@@ -607,8 +621,10 @@ std::unique_ptr<Session> Session::open(const SessionConfig & cfg,
             if (!common_speculative_process(im.mtp.get(), im.mtp_batch))
                 return fail("MTP capture warm-up failed: the draft context could not process the batch");
         } else {
+            std::fprintf(stderr, "[SESSION INIT DEBUG] Starting warm-up decode...\n");
             llama_batch warm = llama_batch_get_one(&warm_tok, 1);
             if (llama_decode(ctx, warm) != 0) return fail("capture warm-up decode failed");
+            std::fprintf(stderr, "[SESSION INIT DEBUG] Warm-up decode finished!\n");
         }
         im.hook->end_capture();
 
