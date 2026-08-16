@@ -85,6 +85,8 @@ def start_clean_chat():
         "--dflash",
         "--dflash-model", DFLASH_MODEL_PATH,
         "--dflash-gpu-layers", "99",
+        "--ngram",
+        "--ngram-min-match", "1",
         "--draft", "4",
         "--overlap",
         "--drop-cold-experts", "0.95",
