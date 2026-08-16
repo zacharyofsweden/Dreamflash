@@ -23,9 +23,13 @@ import os
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
-ENGINE_BIN = "C:/Users/zacha/BigMoeOnEdge/build/cli/bmoe-cli.exe"
+# build-hip is the only build with a GPU backend; the sibling build/ is CPU-only and
+# silently ignores --dflash-gpu-layers. The exe must run from bin/ next to ggml-hip.dll.
+ENGINE_BIN = "C:/Users/zacha/BigMoeOnEdge/build-hip/bin/bmoe-cli.exe"
 MODEL_PATH = "D:/repos/Dreamflash/models/DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf"
-DFLASH_MODEL_PATH = "C:/Users/zacha/dreamflash/models/DSV4-Flash-DSpark-draft-bf16.gguf"
+# -tl40 copy: the shipped drafters declare target_layers [41,42,43] but the target model has
+# 43 layers (0..42), so layer 43 asserts in set_embeddings_layer_inp. This copy uses [40,41,42].
+DFLASH_MODEL_PATH = "C:/Users/zacha/dreamflash/models/DSV4-Flash-DSpark-draft-bf16-tl40.gguf"
 
 PROCESS_ALL_ACCESS = 0x1F0FFF
 
@@ -176,13 +180,20 @@ def start_clean_chat():
 
     init_duration = time.time() - t0
 
-    # Start active RAM trimmer ONLY AFTER engine warm-up completes
+    # Start active RAM trimmer ONLY AFTER engine warm-up completes.
+    # SetProcessWorkingSetSize(-1, -1) empties the working set, which evicts the LRU expert
+    # cache (--cache-mb) along with everything else. Trimming during generation therefore
+    # forces every routed expert back off the SSD and destroys throughput: the cache hit rate
+    # is what streamed decode depends on. Trim only while idle at the prompt, never mid-turn.
     stop_trimmer = threading.Event()
+    is_generating = threading.Event()
+
     def background_trimmer():
         while not stop_trimmer.is_set():
             if proc.poll() is not None:
                 break
-            trim_proc_memory(proc.pid)
+            if not is_generating.is_set():
+                trim_proc_memory(proc.pid)
             time.sleep(2.0)
 
     t_trim = threading.Thread(target=background_trimmer, daemon=True)
@@ -246,10 +257,22 @@ def start_clean_chat():
         print(f"\n{COLOR_BOLD}DeepSeek V4 >{COLOR_RESET} ", end="", flush=True)
         t_start = time.time()
 
-        proc.stdin.write(json.dumps(req) + "\n")
-        proc.stdin.flush()
+        is_generating.set()
+        try:
+            proc.stdin.write(json.dumps(req) + "\n")
+            proc.stdin.flush()
 
-        gen_done_event.wait()
+            # Bounded wait: if the engine aborts mid-generation it never emits BMOE_DONE, and
+            # an unbounded wait() would hang the launcher forever instead of reporting the crash.
+            while not gen_done_event.wait(timeout=1.0):
+                if proc.poll() is not None:
+                    print(f"\n\n[ERROR] Engine exited with code {proc.returncode} during generation!", flush=True)
+                    if stderr_logs:
+                        print("\nLast engine logs:")
+                        print("\n".join(stderr_logs[-10:]))
+                    return
+        finally:
+            is_generating.clear()
         t_end = time.time()
 
         tok_s = current_metrics.get("tok_s", 0.0)
