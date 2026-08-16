@@ -80,6 +80,7 @@ def start_clean_chat():
         "-c", "512",
         "--moe-stream",
         "--cache-mb", "800",
+        "--force-cache",
         "--ubatch", "128",
         "--dense-weights", "anon",
         "--dflash",
