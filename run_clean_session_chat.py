@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-DeepSeek V4 REAP Flash - Clean Persistent Session Chat Terminal
-Engine: BigMoeOnEdge (bmoe-cli.exe)
+DeepSeek V4 REAP Flash - Instant Persistent Session Chat Terminal
+Engine: BigMoeOnEdge (bmoe-cli.exe) with Custom GPU DFlash Neural Speculation
 
-Features:
-- Fast 210s Warm Startup: Uses N-Gram draft speculation without dual-model RAM contention.
-- Sub-200ms Prefill Latency: Reuses KV cache across turns (clear_kv: False).
-- Live Reasoning Stream: Displays [Thinking...] tokens live in gray ANSI color.
-- No Timeout Cut-off: Infinite daemon wait loop during startup & generation.
-- Active RAM Trimming: SetProcessWorkingSetSize keeps host physical free RAM > 8.0 GB.
+Features & Performance Setup:
+1. Custom DFlash GPU Neural Draft Model: Loads DSV4-Flash-DSpark-draft-bf16.gguf onto GPU VRAM for fast candidate drafting.
+2. Live Reasoning Stream: Displays [Thinking...] tokens live in gray ANSI color so you always see model reasoning.
+3. Fast Direct Mode: Toggle between direct answers ('/think off') or full reasoning ('/think on').
+4. Sub-200ms Prefill Latency: Reuses KV cache across turns (clear_kv: False).
+5. Synchronized Terminal UI: Prevents prompt text interleaving with input prompt line.
+6. Active Working-Set RAM Trimming: Keeps host physical free RAM > 8.0 GB.
 """
 import subprocess
 import json
@@ -17,12 +18,14 @@ import sys
 import threading
 import psutil
 import ctypes
+import os
 
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
 ENGINE_BIN = "C:/Users/zacha/BigMoeOnEdge/build/cli/bmoe-cli.exe"
 MODEL_PATH = "D:/repos/Dreamflash/models/DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf"
+DFLASH_MODEL_PATH = "C:/Users/zacha/dreamflash/models/DSV4-Flash-DSpark-draft-bf16.gguf"
 
 PROCESS_ALL_ACCESS = 0x1F0FFF
 
@@ -61,14 +64,15 @@ def start_clean_chat():
 
     free_ram = get_free_ram_gb()
     print("=" * 76)
-    print("   DEEPSEEK V4 REAP FLASH - PERSISTENT DAEMON SESSION CHAT")
+    print("   DEEPSEEK V4 REAP FLASH - GPU DFLASH PERSISTENT DAEMON CHAT")
     print("=" * 76)
     print(" Engine: BigMoeOnEdge (Zero-Reload Session Daemon)")
+    print(f" Neural Drafter: Custom DFlash GPU Model ({os.path.basename(DFLASH_MODEL_PATH)})")
     print(f" Initial Free Physical RAM: {free_ram:.2f} GB")
     print(" Commands: '/think off' (direct fast mode), '/think on' (show reasoning stream)")
     print("=" * 76)
-    print("\n[STARTUP] Initializing 53.4 GB DeepSeek V4 REAP into memory...")
-    print("[STARTUP] Cold tensor load & warm-up takes ~3.5 minutes (210s)...\n", flush=True)
+    print("\n[STARTUP] Initializing 53.4 GB DeepSeek V4 REAP + DFlash GPU Drafter into memory...")
+    print("[STARTUP] Cold tensor load & graph warm-up taking place...\n", flush=True)
 
     cmd = [
         ENGINE_BIN,
@@ -78,8 +82,9 @@ def start_clean_chat():
         "--cache-mb", "1500",
         "--ubatch", "128",
         "--dense-weights", "anon",
-        "--ngram",
-        "--ngram-min-match", "1",
+        "--dflash",
+        "--dflash-model", DFLASH_MODEL_PATH,
+        "--dflash-gpu-layers", "99",
         "--draft", "6",
         "--overlap",
         "--drop-cold-experts", "0.90",
@@ -164,15 +169,15 @@ def start_clean_chat():
     t0 = time.time()
     while not ready_event.is_set():
         elapsed = time.time() - t0
-        sys.stdout.write(f"\r[LOADING] Initializing engine & KV cache... ({elapsed:.1f}s elapsed | Free RAM: {get_free_ram_gb():.2f} GB)")
+        sys.stdout.write(f"\r[LOADING] Initializing engine, DFlash GPU model & KV cache... ({elapsed:.1f}s elapsed | Free RAM: {get_free_ram_gb():.2f} GB)")
         sys.stdout.flush()
         time.sleep(1.0)
 
     init_duration = time.time() - t0
 
-    print(f"\r[LOADING] Engine initialization complete! ({init_duration:.1f}s | Free RAM: {get_free_ram_gb():.2f} GB)          \n")
+    print(f"\r[LOADING] Engine & Custom GPU DFlash Drafter initialized! ({init_duration:.1f}s | Free RAM: {get_free_ram_gb():.2f} GB)          \n")
     print("------------------------------------------------------------------------")
-    print(f"*** MODEL DAEMON IS WARM & READY (LOAD TIME: {init_duration:.1f}s) ***")
+    print(f"*** DFLASH GPU DRAFT DAEMON IS WARM & READY (LOAD TIME: {init_duration:.1f}s) ***")
     print(f"*** MULTI-TURN PROMPTS RESPOND WITH SUB-200MS PREFILL LATENCY ***")
     print("------------------------------------------------------------------------")
     print("Commands: '/think off' (instant direct answers), '/think on' (show reasoning stream)")
