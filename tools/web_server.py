@@ -9,39 +9,60 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 import time
-import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 MODEL_PATH = Path("D:/repos/Dreamflash/models/DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf")
 
-# Global LLM instance initialized on server startup
 llm_instance = None
+model_status = "uninitialized"  # 'uninitialized', 'loading', 'ready', 'error'
+model_lock = threading.Lock()
+model_error_msg = ""
 
 
-def init_model():
-    global llm_instance
-    if llm_instance is not None:
-        return llm_instance
+def get_or_load_model():
+    global llm_instance, model_status, model_error_msg
+    with model_lock:
+        if model_status == "ready" and llm_instance is not None:
+            return llm_instance
+
+        if model_status == "loading":
+            return None
+
+        model_status = "loading"
 
     if not MODEL_PATH.exists():
-        raise FileNotFoundError(f"Model file not found at {MODEL_PATH}")
+        model_error_msg = f"Model file not found at {MODEL_PATH}"
+        model_status = "error"
+        raise FileNotFoundError(model_error_msg)
 
     print(f"[+] Loading model into memory: {MODEL_PATH} ({MODEL_PATH.stat().st_size / (1024**3):.2f} GB)...")
-    from llama_cpp import Llama
+    try:
+        from llama_cpp import Llama
 
-    t0 = time.perf_counter()
-    llm_instance = Llama(
-        model_path=str(MODEL_PATH),
-        n_ctx=2048,
-        n_threads=os.cpu_count() or 8,
-        n_gpu_layers=0,
-        verbose=False,
-    )
-    t_load = time.perf_counter() - t0
-    print(f"[+] Model successfully loaded in {t_load:.2f} seconds!")
-    return llm_instance
+        t0 = time.perf_counter()
+        instance = Llama(
+            model_path=str(MODEL_PATH),
+            n_ctx=1024,
+            n_batch=512,
+            n_threads=os.cpu_count() or 12,
+            n_gpu_layers=0,
+            verbose=False,
+        )
+        t_load = time.perf_counter() - t0
+        print(f"[+] Model successfully loaded in {t_load:.2f} seconds!")
+
+        with model_lock:
+            llm_instance = instance
+            model_status = "ready"
+        return llm_instance
+    except Exception as e:
+        model_error_msg = str(e)
+        model_status = "error"
+        print(f"[-] Model loading failed: {e}", file=sys.stderr)
+        return None
 
 
 HTML_PAGE = """<!DOCTYPE html>
@@ -227,13 +248,11 @@ HTML_PAGE = """<!DOCTYPE html>
             const text = userInput.value.trim();
             if (!text) return;
 
-            // Add user message
             appendMessage(text, 'user-message');
             userInput.value = '';
             userInput.disabled = true;
             sendBtn.disabled = true;
 
-            // Create assistant placeholder message
             const assistantMsgEl = appendMessage('', 'assistant-message');
 
             let tokens = 0;
@@ -277,7 +296,7 @@ HTML_PAGE = """<!DOCTYPE html>
                     }
                 }
             } catch (err) {
-                assistantMsgEl.textContent += '\\n[Error generating response: ' + err.message + ']';
+                assistantMsgEl.textContent += '\\n[Error: ' + err.message + ']';
             } finally {
                 userInput.disabled = false;
                 sendBtn.disabled = false;
@@ -302,7 +321,6 @@ HTML_PAGE = """<!DOCTYPE html>
 class DreamflashHTTPRequestHandler(BaseHTTPRequestHandler):
 
     def log_message(self, format, *args):
-        # Override to suppress default HTTP access logs for clean SSE output
         pass
 
     def do_GET(self):
@@ -312,6 +330,11 @@ class DreamflashHTTPRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(HTML_PAGE.encode("utf-8"))))
             self.end_headers()
             self.wfile.write(HTML_PAGE.encode("utf-8"))
+        elif self.path == "/api/status":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"status": model_status, "error": model_error_msg}).encode("utf-8"))
         else:
             self.send_error(404, "File Not Found")
 
@@ -333,34 +356,33 @@ class DreamflashHTTPRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Connection", "keep-alive")
             self.end_headers()
 
-            if llm_instance is None:
-                # Model is still loading into memory
-                msg = "[Loading 53.4 GB model weights into memory... Please wait 30s and try again]\n"
+            if model_status != "ready" or llm_instance is None:
+                msg = f"[Model Status: '{model_status}'. Please wait a moment for initial loading...]\n"
                 sse_data = f"data: {json.dumps({'token': msg})}\n\n"
                 self.wfile.write(sse_data.encode("utf-8"))
                 self.wfile.write(b"data: [DONE]\n\n")
                 self.wfile.flush()
                 return
 
-            llm = init_model()
-
             formatted_prompt = f"<｜User｜>{prompt}<｜Assistant｜>"
-            stream = llm(
-                formatted_prompt,
-                max_tokens=256,
-                stop=["<｜end of sentence｜>", "<｜User｜>"],
-                stream=True,
-                echo=False,
-            )
+            try:
+                stream = llm_instance(
+                    formatted_prompt,
+                    max_tokens=256,
+                    stop=["<｜end of sentence｜>", "<｜User｜>"],
+                    stream=True,
+                    echo=False,
+                    cache_prompt=True,
+                )
 
-            for chunk in stream:
-                token_text = chunk["choices"][0]["text"]
-                sse_data = f"data: {json.dumps({'token': token_text})}\n\n"
-                try:
+                for chunk in stream:
+                    token_text = chunk["choices"][0]["text"]
+                    sse_data = f"data: {json.dumps({'token': token_text})}\n\n"
                     self.wfile.write(sse_data.encode("utf-8"))
                     self.wfile.flush()
-                except Exception:
-                    break
+            except Exception as e:
+                err_msg = f"[Generation Error: {e}]\n"
+                self.wfile.write(f"data: {json.dumps({'token': err_msg})}\n\n".encode("utf-8"))
 
             self.wfile.write(b"data: [DONE]\n\n")
             self.wfile.flush()
@@ -369,7 +391,7 @@ class DreamflashHTTPRequestHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    host = "127.0.0.1"  # Bound strictly to 127.0.0.1
+    host = "127.0.0.1"
     port = 8080
 
     print("==================================================================")
@@ -377,23 +399,13 @@ def main() -> None:
     print("==================================================================")
     print(f"[+] Binding strictly to: http://{host}:{port}")
 
-    # Bind HTTP server immediately so port 8080 is accessible without delay
     server = HTTPServer((host, port), DreamflashHTTPRequestHandler)
 
-    # Start model initialization in a background thread
-    import threading
-    def async_load():
-        print("[+] Loading model weights in background thread...")
-        try:
-            init_model()
-            print("\n[+] MODEL LOADED & READY FOR INFERENCE!")
-        except Exception as e:
-            print(f"[-] Model loading error: {e}", file=sys.stderr)
-
-    t = threading.Thread(target=async_load, daemon=True)
+    # Start model load in background thread
+    t = threading.Thread(target=get_or_load_model, daemon=True)
     t.start()
 
-    print(f"\n[+] SERVER READY! Open http://{host}:{port} in your browser to talk to DeepSeek-V4 Flash.")
+    print(f"\n[+] SERVER READY! Open http://{host}:{port} in your browser.")
     print("[+] Press Ctrl+C to stop server.\n")
 
     try:

@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 results/**/*.gguf
 gguf/
+models/
 .venv/
 build/
 *.o
