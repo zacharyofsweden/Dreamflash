@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
 DeepSeek V4 REAP Flash - Instant Persistent Session Chat Terminal
-Engine: BigMoeOnEdge (bmoe-cli.exe)
+Engine: BigMoeOnEdge (bmoe-cli.exe) with Custom GPU DFlash Neural Speculation
 
-Features & Speed Fixes:
-1. Live Reasoning Stream: Displays [Thinking...] tokens live in gray ANSI color so you always see model reasoning.
-2. Fast Direct Mode: Optional 'think': False toggle for instant direct answers.
-3. Sub-200ms Prefill Latency: Reuses KV cache across turns (clear_kv: False).
-4. No Terminal Overlap: Proper event synchronization so stdout never bleeds into the 'User >' input prompt.
-5. Active RAM Trimming: SetProcessWorkingSetSize keeps host physical free RAM > 8.0 GB.
+Features & Performance Setup:
+1. Custom DFlash GPU Neural Draft Model: Loads DSV4-Flash-DSpark-draft-bf16.gguf onto GPU VRAM for fast candidate drafting.
+2. Live Reasoning Stream: Displays [Thinking...] tokens live in gray ANSI color so you always see model reasoning.
+3. Fast Direct Mode: Toggle between direct answers ('/think off') or full reasoning ('/think on').
+4. Sub-200ms Prefill Latency: Reuses KV cache across turns (clear_kv: False).
+5. Synchronized Terminal UI: Prevents prompt text interleaving with input prompt line.
+6. Active Working-Set RAM Trimming: Keeps host physical free RAM > 8.0 GB.
 """
 import subprocess
 import json
@@ -17,12 +18,14 @@ import sys
 import threading
 import psutil
 import ctypes
+import os
 
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
 ENGINE_BIN = "C:/Users/zacha/BigMoeOnEdge/build/cli/bmoe-cli.exe"
 MODEL_PATH = "D:/repos/Dreamflash/models/DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf"
+DFLASH_MODEL_PATH = "C:/Users/zacha/dreamflash/models/DSV4-Flash-DSpark-draft-bf16.gguf"
 
 PROCESS_ALL_ACCESS = 0x1F0FFF
 
@@ -61,13 +64,14 @@ def start_clean_chat():
 
     free_ram = get_free_ram_gb()
     print("=" * 76)
-    print("   DEEPSEEK V4 REAP FLASH - PERSISTENT DAEMON SESSION CHAT")
+    print("   DEEPSEEK V4 REAP FLASH - GPU DFLASH PERSISTENT DAEMON CHAT")
     print("=" * 76)
     print(" Engine: BigMoeOnEdge (Zero-Reload Session Daemon)")
-    print(f" Initial Free RAM: {free_ram:.2f} GB")
-    print(" Speed Options: Type '/think off' for direct answers or '/think on' for full reasoning.")
+    print(f" Neural Drafter: Custom DFlash GPU Model ({os.path.basename(DFLASH_MODEL_PATH)})")
+    print(f" Initial Free Physical RAM: {free_ram:.2f} GB")
+    print(" Commands: '/think off' (direct fast mode), '/think on' (show reasoning stream)")
     print("=" * 76)
-    print("\n[STARTUP] Initializing 53.4 GB DeepSeek V4 REAP model into persistent memory...")
+    print("\n[STARTUP] Initializing 53.4 GB DeepSeek V4 REAP + DFlash GPU Drafter into memory...")
     print("[STARTUP] Initial cold tensor load & graph warm-up takes ~3.5–4 minutes...\n", flush=True)
 
     cmd = [
@@ -78,8 +82,9 @@ def start_clean_chat():
         "--cache-mb", "2000",
         "--ubatch", "128",
         "--dense-weights", "anon",
-        "--ngram",
-        "--ngram-min-match", "1",
+        "--dflash",
+        "--dflash-model", DFLASH_MODEL_PATH,
+        "--dflash-gpu-layers", "99",
         "--draft", "6",
         "--overlap",
         "--drop-cold-experts", "0.90",
@@ -164,29 +169,29 @@ def start_clean_chat():
     t0 = time.time()
     while not ready_event.is_set():
         elapsed = time.time() - t0
-        if elapsed > 360.0:
+        if elapsed > 420.0:
             print("\n[ERROR] Timed out waiting for BMOE_READY daemon signal.", flush=True)
             stop_trimmer.set()
             if proc.poll() is None:
                 proc.terminate()
             return
-        sys.stdout.write(f"\r[LOADING] Initializing engine & KV cache... ({elapsed:.1f}s elapsed | Free RAM: {get_free_ram_gb():.2f} GB)")
+        sys.stdout.write(f"\r[LOADING] Initializing engine, DFlash GPU model & KV cache... ({elapsed:.1f}s elapsed | Free RAM: {get_free_ram_gb():.2f} GB)")
         sys.stdout.flush()
         time.sleep(1.0)
 
     init_duration = time.time() - t0
 
-    print(f"\r[LOADING] Model initialization complete! ({init_duration:.1f}s | Free RAM: {get_free_ram_gb():.2f} GB)          \n")
+    print(f"\r[LOADING] Engine & Custom GPU DFlash Drafter initialized! ({init_duration:.1f}s | Free RAM: {get_free_ram_gb():.2f} GB)          \n")
     print("------------------------------------------------------------------------")
-    print(f"*** MODEL DAEMON IS WARM & READY (INITIAL LOAD: {init_duration:.1f}s) ***")
+    print(f"*** DFLASH GPU DRAFT DAEMON IS WARM & READY (LOAD TIME: {init_duration:.1f}s) ***")
     print(f"*** MULTI-TURN PROMPTS RESPOND WITH SUB-200MS PREFILL LATENCY ***")
     print("------------------------------------------------------------------------")
-    print("Commands: '/think off' (instant direct answers), '/think on' (show reasoning)")
+    print("Commands: '/think off' (instant direct answers), '/think on' (show reasoning stream)")
     print("Type your message below (or 'exit' / 'quit' to stop).\n")
 
     req_count = 0
     full_chat_history = ""
-    think_mode = False  # Default to think: False for instant direct responses
+    think_mode = False  # Default to direct response mode for maximum speed
 
     while True:
         try:
@@ -202,11 +207,11 @@ def start_clean_chat():
             break
         if user_input.lower() == "/think off":
             think_mode = False
-            print(f"{COLOR_GREEN}[SETTINGS] Reasoning disabled. Model will answer directly.{COLOR_RESET}")
+            print(f"{COLOR_GREEN}[SETTINGS] Reasoning disabled. Direct response mode active.{COLOR_RESET}")
             continue
         if user_input.lower() == "/think on":
             think_mode = True
-            print(f"{COLOR_GREEN}[SETTINGS] Reasoning enabled. Thinking process will stream live.{COLOR_RESET}")
+            print(f"{COLOR_GREEN}[SETTINGS] Reasoning enabled. Thinking stream active.{COLOR_RESET}")
             continue
 
         req_count += 1
@@ -237,7 +242,6 @@ def start_clean_chat():
         proc.stdin.write(json.dumps(req) + "\n")
         proc.stdin.flush()
 
-        # Wait indefinitely for the current turn to complete (no premature 120s cut-off!)
         gen_done_event.wait()
         t_end = time.time()
 
@@ -248,7 +252,6 @@ def start_clean_chat():
         generated_text = current_metrics.get("text", "")
         reasoning_text = current_metrics.get("reasoning", "")
 
-        # Append generated response to full conversation history for KV reuse
         if reasoning_text and think_mode:
             full_chat_history += f"<think>{reasoning_text}</think>{generated_text}"
         else:
