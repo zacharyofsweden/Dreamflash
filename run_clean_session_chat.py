@@ -82,7 +82,7 @@ def start_clean_chat():
         "--cache-mb", "800",
         "--force-cache",
         "--ubatch", "128",
-        "--dense-weights", "anon",
+        "--dense-weights", "mmap",
         "--dflash",
         "--dflash-model", DFLASH_MODEL_PATH,
         "--dflash-gpu-layers", "99",
