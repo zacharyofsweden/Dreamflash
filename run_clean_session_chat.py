@@ -87,7 +87,7 @@ def start_clean_chat():
         "--dflash-gpu-layers", "99",
         "--draft", "4",
         "--overlap",
-        "--drop-cold-experts", "0.90",
+        "--drop-cold-experts", "0.95",
         "--io-threads", "8",
         "-t", "8",
         "--progress",
