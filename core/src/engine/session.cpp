@@ -408,7 +408,17 @@ std::unique_ptr<Session> Session::open(const SessionConfig & cfg,
     llama_model_params mparams = llama_model_default_params();
     mparams.use_mmap = true;
     mparams.use_extra_bufts = false;
-    mparams.n_gpu_layers = 0;
+    mparams.n_gpu_layers = cfg.n_gpu_layers;
+
+    llama_model_tensor_buft_override tensor_buft_overrides[2];
+    std::memset(tensor_buft_overrides, 0, sizeof(tensor_buft_overrides));
+    if (cfg.n_gpu_layers > 0) {
+        tensor_buft_overrides[0].pattern = ".*exps.*|.*shexp.*";
+        tensor_buft_overrides[0].buft = ggml_backend_cpu_buffer_type();
+        tensor_buft_overrides[1].pattern = nullptr;
+        tensor_buft_overrides[1].buft = nullptr;
+        mparams.tensor_buft_overrides = tensor_buft_overrides;
+    }
 
     // Optional active-expert override: reduce the model's top-k routing (e.g. 8 -> 6) to cut
     // per-token compute and — under streaming — flash I/O, at a quality cost. Applied purely
@@ -1292,6 +1302,13 @@ RunResult Session::generate(const GenerateRequest & req,
         bool eog_hit = false;
         for (int i = 0; i < n_draft; ++i) {
             const llama_token want = argmax(llama_get_logits_ith(ctx, i), im.n_vocab);
+            if (spec_on && im.cfg.spec.is_dflash()) {
+                fprintf(stderr, "[DFLASH ACCEPT DIAG] i=%d draft=%d piece='%s' target=%d piece='%s' %s\n",
+                    i, im.draft_buf[i],
+                    common_token_to_piece(ctx, im.draft_buf[i]).c_str(),
+                    want, common_token_to_piece(ctx, want).c_str(),
+                    want == im.draft_buf[i] ? "MATCH" : "miss");
+            }
             if (want != im.draft_buf[i]) break;
             ++n_acc; // accepted: it is in the KV whether or not the caller gets to see it
             if (llama_vocab_is_eog(im.vocab, want)) {

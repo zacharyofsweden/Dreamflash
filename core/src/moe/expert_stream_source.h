@@ -211,6 +211,7 @@ private:
     // the cache paying twice, and it is the only way a "100% useful" prefetch can still raise
     // the byte count. Reported per run; cheap enough (one byte per entry, one branch per read).
     std::vector<uint8_t> ever_evicted_;
+    std::vector<uint32_t> cfreq_;
     long long rereads_ = 0, evictions_ = 0;
     // Eval-thread wait counters (see IExpertSource::Stats): the async load's previous-batch drain
     // (lives in the compute residual) and the route-ahead adoption wait (lives inside mgmt).

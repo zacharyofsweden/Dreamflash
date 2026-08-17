@@ -585,7 +585,10 @@ int main(int argc, char ** argv) {
         } else if (a == "--dflash-model" || a == "-md" || a == "--model-draft")
             cfg.spec.draft_model_path = next(a.c_str());
         else if (a == "--dflash-gpu-layers" || a == "-ngld" || a == "--gpu-layers-draft")
-            cfg.spec.draft_gpu_layers = std::atoi(next(a.c_str())); else if (a == "--draft")
+            cfg.spec.draft_gpu_layers = std::atoi(next(a.c_str()));
+        else if (a == "--n-gpu-layers" || a == "-ngl" || a == "--gpu-layers")
+            cfg.n_gpu_layers = std::atoi(next(a.c_str()));
+        else if (a == "--draft")
             cfg.spec.draft_max = std::atoi(next("--draft"));
         else if (a == "--mtp-p-min")
             cfg.spec.draft_p_min = (float) std::atof(next("--mtp-p-min"));

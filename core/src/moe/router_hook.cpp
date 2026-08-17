@@ -1,6 +1,7 @@
 #include "router_hook.h"
 
 #include "ggml.h"
+#include "ggml-backend.h"
 #include "../io/platform_io.h"
 
 #include <cmath>
@@ -110,7 +111,7 @@ static int match_weights(const char * name, int & il_out) {
 // with the token stride of a 3-D node — sending every token after the first to the wrong row, and
 // the drop policy's writes to the wrong slot. Match the full extents instead. Both fit only when
 // nu and nt are 1, where the two layouts name the same single element.
-static float * weight_at(const ggml_tensor * t, int nu, int nt, int j, int k) {
+static float * weight_at_ptr(void * base, const ggml_tensor * t, int nu, int nt, int j, int k) {
     const bool fits_3d = t->ne[0] == 1 && t->ne[1] == nu && t->ne[2] == nt;
     const bool fits_2d = t->ne[0] == nu && t->ne[1] == nt && t->ne[2] == 1;
     // Neither fits only if the graph produced a shape build_moe_ffn does not emit; keep the old
@@ -118,20 +119,32 @@ static float * weight_at(const ggml_tensor * t, int nu, int nt, int j, int k) {
     const bool three_d = fits_3d || (!fits_2d && t->ne[0] == 1);
     const size_t tok_nb = three_d ? t->nb[2] : t->nb[1];
     const size_t slot_nb = three_d ? t->nb[1] : t->nb[0];
-    return (float *) ((char *) t->data + (size_t) j * tok_nb + (size_t) k * slot_nb);
+    return (float *) ((char *) base + (size_t) j * tok_nb + (size_t) k * slot_nb);
 }
 
-static void gather_weights(const ggml_tensor * t, int nu, int nt, std::vector<float> & out) {
+static float * weight_at(const ggml_tensor * t, int nu, int nt, int j, int k) {
+    return weight_at_ptr(t->data, t, nu, nt, j, k);
+}
+
+static void gather_weights_from_ptr(const void * base, const ggml_tensor * t, int nu, int nt, std::vector<float> & out) {
     out.assign((size_t) nu * nt, 0.0f);
     for (int j = 0; j < nt; ++j)
         for (int k = 0; k < nu; ++k)
-            out[(size_t) j * nu + k] = *weight_at(t, nu, nt, j, k);
+            out[(size_t) j * nu + k] = *weight_at_ptr((void *) base, t, nu, nt, j, k);
+}
+
+static void gather_weights(const ggml_tensor * t, int nu, int nt, std::vector<float> & out) {
+    gather_weights_from_ptr(t->data, t, nu, nt, out);
 }
 
 // Same, for the selected-expert ids. The node is a VIEW of the full argsort, so the row stride is
 // nb[1] (n_expert * 4), not n_expert_used * 4 — see the gather at the topk node.
+static int32_t * id_at_ptr(void * base, const ggml_tensor * t, int j, int k) {
+    return (int32_t *) ((char *) base + (size_t) j * t->nb[1] + (size_t) k * t->nb[0]);
+}
+
 static int32_t * id_at(ggml_tensor * t, int j, int k) {
-    return (int32_t *) ((char *) t->data + (size_t) j * t->nb[1] + (size_t) k * t->nb[0]);
+    return id_at_ptr(t->data, t, j, k);
 }
 
 void RouterHook::begin_capture() {
@@ -175,9 +188,26 @@ bool RouterHook::drop_armed() const {
 // The top-weighted expert is never dropped, so a routing always keeps at least one live expert
 // whatever the threshold — the guarantee does not rest on frac <= 1 alone.
 void RouterHook::apply_drop(ggml_tensor * wt) {
+    if (!wt || !wt->data) return;
+    std::vector<uint8_t> wt_host_buf, ids_host_buf;
+    bool is_wt_gpu = (wt->buffer && !ggml_backend_buffer_is_host(wt->buffer));
+    if (is_wt_gpu) {
+        wt_host_buf.resize(ggml_nbytes(wt));
+        ggml_backend_tensor_get(wt, wt_host_buf.data(), 0, ggml_nbytes(wt));
+    }
+    void * wt_ptr = is_wt_gpu ? wt_host_buf.data() : wt->data;
+
     PendingDrop & D = drop_;
+    ggml_tensor * ids_t = D.ids;
+    bool is_ids_gpu = (ids_t && ids_t->buffer && !ggml_backend_buffer_is_host(ids_t->buffer));
+    if (is_ids_gpu) {
+        ids_host_buf.resize(ggml_nbytes(ids_t));
+        ggml_backend_tensor_get(ids_t, ids_host_buf.data(), 0, ggml_nbytes(ids_t));
+    }
+    void * ids_ptr = is_ids_gpu ? ids_host_buf.data() : (ids_t ? ids_t->data : nullptr);
+
     const int nu = D.nu, nt = D.nt;
-    gather_weights(wt, nu, nt, drop_w_);
+    gather_weights_from_ptr(wt_ptr, wt, nu, nt, drop_w_);
 
     // Classify against the cache BEFORE anything is loaded; settle landed prefetches first, or an
     // expert a prefetch correctly guessed would look like a miss and be dropped for nothing.
@@ -208,8 +238,8 @@ void RouterHook::apply_drop(ggml_tensor * wt) {
                 kept += drop_w_[idx];
                 continue;
             }
-            *weight_at(wt, nu, nt, j, k) = 0.0f;
-            *id_at(D.ids, j, k) = best_id;
+            *weight_at_ptr(wt_ptr, wt, nu, nt, j, k) = 0.0f;
+            if (ids_ptr && ids_t) *id_at_ptr(ids_ptr, ids_t, j, k) = best_id;
             drop_ids_[idx] = best_id;
             drop_mask_[idx] = 1;
             ++n_dropped;
@@ -222,8 +252,15 @@ void RouterHook::apply_drop(ggml_tensor * wt) {
         if (drop_renorm_ && n_dropped > 0 && kept > 0.0f) {
             const float g = total / kept;
             for (int k = 0; k < nu; ++k)
-                if (!drop_mask_[row + k]) *weight_at(wt, nu, nt, j, k) *= g;
+                if (!drop_mask_[row + k]) *weight_at_ptr(wt_ptr, wt, nu, nt, j, k) *= g;
         }
+    }
+
+    if (is_wt_gpu) {
+        ggml_backend_tensor_set(wt, wt_host_buf.data(), 0, ggml_nbytes(wt));
+    }
+    if (is_ids_gpu && ids_t) {
+        ggml_backend_tensor_set(ids_t, ids_host_buf.data(), 0, ggml_nbytes(ids_t));
     }
 
     if (tracing) pending_.dropped = drop_mask_;
@@ -421,9 +458,19 @@ void RouterHook::predict_worker_main() {
 // view). Returns false for a dtype the probe does not read, which is how an unsupported model
 // declines the measurement instead of reporting a wrong one.
 static bool row_to_float(const ggml_tensor * t, int j, std::vector<float> & out) {
+    if (!t || !t->data) return false;
     const int64_t n = t->ne[0];
     if (n <= 0) return false;
-    const char * row = (const char *) t->data + (size_t) j * t->nb[1];
+
+    std::vector<uint8_t> host_buf;
+    const char * data_ptr = (const char *) t->data;
+    if (t->buffer && !ggml_backend_buffer_is_host(t->buffer)) {
+        host_buf.resize(ggml_nbytes(t));
+        ggml_backend_tensor_get(t, host_buf.data(), 0, ggml_nbytes(t));
+        data_ptr = (const char *) host_buf.data();
+    }
+
+    const char * row = data_ptr + (size_t) j * t->nb[1];
     out.assign((size_t) n, 0.0f);
     if (t->type == GGML_TYPE_F32) {
         for (int64_t d = 0; d < n; ++d)
@@ -458,14 +505,24 @@ static bool row_to_float(const ggml_tensor * t, int j, std::vector<float> & out)
 // last bits of a score may differ from the graph's own gate; the ranking is unaffected in every
 // case that is not already a numerical tie, and the watchdog is what would catch it if it were.
 static bool gate_scores(const ggml_tensor * w, const std::vector<float> & h, std::vector<float> & out) {
+    if (!w || !w->data) return false;
     const int64_t nd = w->ne[0], ne = w->ne[1];
     if (nd != (int64_t) h.size() || ne <= 0) return false;
     if (w->type != GGML_TYPE_F32 && w->type != GGML_TYPE_F16) return false;
     out.assign((size_t) ne, 0.0f);
+
+    std::vector<uint8_t> host_buf;
+    const char * data_ptr = (const char *) w->data;
+    if (w->buffer && !ggml_backend_buffer_is_host(w->buffer)) {
+        host_buf.resize(ggml_nbytes(w));
+        ggml_backend_tensor_get(w, host_buf.data(), 0, ggml_nbytes(w));
+        data_ptr = (const char *) host_buf.data();
+    }
+
     const float * hp = h.data();
     const int64_t nd4 = nd & ~(int64_t) 3;
     for (int64_t e = 0; e < ne; ++e) {
-        const char * row = (const char *) w->data + (size_t) e * w->nb[1];
+        const char * row = data_ptr + (size_t) e * w->nb[1];
         float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
         if (w->type == GGML_TYPE_F32) {
             const float * p = (const float *) row;
@@ -752,6 +809,7 @@ void RouterHook::route_ahead_collect(int il) {
 // Rewriting here also means the gather below, the trace, the drop policy and load_layer all see
 // the committed ids: the whole pipeline treats them as THE routing, which is the experiment.
 void RouterHook::apply_route_ahead(ggml_tensor * ids, int il, int nu, int nt) {
+    if (!ids || !ids->data) return;
     if (ra_tripped_ || il < 0 || il >= n_layer_ || nu <= 0 || nu > predict_max_k) return;
     if (il < route_ahead_) return; // structurally no prediction reaches these layers; not a miss
     std::vector<int32_t> & pred = ra_pred_[il];
@@ -762,11 +820,20 @@ void RouterHook::apply_route_ahead(ggml_tensor * ids, int il, int nu, int nt) {
         pred.clear();
         return;
     }
+
+    std::vector<uint8_t> host_buf;
+    bool is_gpu = (ids->buffer && !ggml_backend_buffer_is_host(ids->buffer));
+    if (is_gpu) {
+        host_buf.resize(ggml_nbytes(ids));
+        ggml_backend_tensor_get(ids, host_buf.data(), 0, ggml_nbytes(ids));
+    }
+    void * ids_ptr = is_gpu ? host_buf.data() : ids->data;
+
     // The agreement between the committed selection and the router's own choice IS the measured
     // perturbation this flag trades on; score it before the overwrite destroys the evidence.
     int hits = 0;
     for (int k = 0; k < nu; ++k) {
-        const int32_t actual = *id_at(ids, 0, k);
+        const int32_t actual = *id_at_ptr(ids_ptr, ids, 0, k);
         for (int p = 0; p < nu; ++p)
             if (pred[(size_t) p] == actual) {
                 ++hits;
@@ -777,8 +844,12 @@ void RouterHook::apply_route_ahead(ggml_tensor * ids, int il, int nu, int nt) {
     ra_hits_ += hits;
     ++ra_overridden_;
     for (int k = 0; k < nu; ++k)
-        *id_at(ids, 0, k) = pred[(size_t) k];
+        *id_at_ptr(ids_ptr, ids, 0, k) = pred[(size_t) k];
     pred.clear();
+
+    if (is_gpu) {
+        ggml_backend_tensor_set(ids, host_buf.data(), 0, ggml_nbytes(ids));
+    }
 }
 
 // Start reading layer nl's experts ahead of its topk. `cand` is the worker's drop-aware issue
@@ -1334,6 +1405,15 @@ bool RouterHook::on_eval(ggml_tensor * t, bool ask) {
         close_drop_layer();
 
         const int nu = (int) t->ne[0], nt = (int) t->ne[1];
+
+        std::vector<uint8_t> topk_host_buf;
+        bool is_gpu_topk = (t->buffer && !ggml_backend_buffer_is_host(t->buffer));
+        if (is_gpu_topk) {
+            topk_host_buf.resize(ggml_nbytes(t));
+            ggml_backend_tensor_get(t, topk_host_buf.data(), 0, ggml_nbytes(t));
+        }
+        void * topk_ptr = is_gpu_topk ? topk_host_buf.data() : t->data;
+
         // Route-ahead, in submission order: first the watchdog sample and the ranking job for
         // layer il+N (both need the ROUTER's ids, still untouched here), then the commit — BEFORE
         // the ids are gathered, so everything downstream — the trace, the drop policy, load_layer,
@@ -1348,13 +1428,15 @@ bool RouterHook::on_eval(ggml_tensor * t, bool ask) {
             route_ahead_collect(il);
             route_ahead_submit(t, il, nu, nt);
             apply_route_ahead(t, il, nu, nt);
+            if (is_gpu_topk) {
+                ggml_backend_tensor_get(t, topk_host_buf.data(), 0, ggml_nbytes(t));
+            }
         }
 
         gathered_.clear();
         for (int j = 0; j < nt; ++j)
             for (int k = 0; k < nu; ++k)
-                gathered_.push_back(
-                    *(const int32_t *) ((const char *) t->data + (size_t) j * t->nb[1] + (size_t) k * t->nb[0]));
+                gathered_.push_back(*id_at_ptr(topk_ptr, t, j, k));
 
         if (trace_on_) {
             flush_pending(); // the previous layer's whole weight chain has been offered by now
@@ -1428,8 +1510,7 @@ bool RouterHook::on_eval(ggml_tensor * t, bool ask) {
             rec.clear();
             const int last = nt - 1;
             for (int k = 0; k < nu; ++k)
-                rec.push_back(
-                    *(const int32_t *) ((const char *) t->data + (size_t) last * t->nb[1] + (size_t) k * t->nb[0]));
+                rec.push_back(*id_at_ptr(topk_ptr, t, last, k));
         }
     }
     return true;

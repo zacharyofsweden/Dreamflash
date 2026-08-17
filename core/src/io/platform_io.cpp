@@ -52,8 +52,8 @@ bool fd_ok(fd_t fd) {
 }
 
 fd_t open_read(const char * path, bool direct) {
-    DWORD flags = FILE_ATTRIBUTE_NORMAL | (direct ? FILE_FLAG_NO_BUFFERING : 0);
-    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, flags, nullptr);
+    DWORD flags = FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED | (direct ? FILE_FLAG_NO_BUFFERING : 0);
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, flags, nullptr);
     return (fd_t) h;
 }
 
@@ -70,8 +70,18 @@ long long pread_at(fd_t fd, void * buf, size_t count, uint64_t off) {
     // size, so cap per-call length to a sector-aligned 1 GiB chunk (0x7FFFFFFF is odd).
     DWORD to_read = count > 0x40000000ull ? 0x40000000ul : (DWORD) count;
     DWORD got = 0;
-    if (!ReadFile((HANDLE) fd, buf, to_read, &got, &ov)) {
-        return GetLastError() == ERROR_HANDLE_EOF ? 0 : -1;
+    BOOL res = ReadFile((HANDLE) fd, buf, to_read, &got, &ov);
+    if (!res) {
+        DWORD err = GetLastError();
+        if (err == ERROR_IO_PENDING) {
+            if (!GetOverlappedResult((HANDLE) fd, &ov, &got, TRUE)) {
+                return -1;
+            }
+        } else if (err == ERROR_HANDLE_EOF) {
+            return 0;
+        } else {
+            return -1;
+        }
     }
     return (long long) got;
 }

@@ -171,6 +171,7 @@ bool ExpertStreamSource::init(const std::vector<std::string> & shard_paths,
         cspec_.assign(n_entry, 0);
         spec_remaining_.assign(n_entry, 0);
         ever_evicted_.assign(n_entry, 0);
+        cfreq_.assign(n_entry, 0);
         chead_ = ctail_ = -1;
         cresident_ = 0;
         cgen_ = 0;
@@ -686,6 +687,7 @@ void ExpertStreamSource::lru_unlink(int32_t id) {
     cprev_[id] = cnext_[id] = -1;
 }
 void ExpertStreamSource::lru_push_front(int32_t id) {
+    if ((size_t) id < cfreq_.size()) cfreq_[id]++;
     cprev_[id] = -1;
     cnext_[id] = chead_;
     if (chead_ != -1)
@@ -726,7 +728,21 @@ void ExpertStreamSource::release_entry_pages(int32_t id) {
     }
 }
 void ExpertStreamSource::evict_tail() {
-    const int32_t id = ctail_;
+    int32_t target_id = ctail_;
+    if (!cfreq_.empty() && ctail_ != -1) {
+        int32_t curr = ctail_;
+        uint32_t min_f = cfreq_[curr];
+        int count = 0;
+        while (curr != -1 && count < 16) {
+            if (cfreq_[curr] < min_f) {
+                min_f = cfreq_[curr];
+                target_id = curr;
+            }
+            curr = cprev_[curr];
+            count++;
+        }
+    }
+    const int32_t id = target_id;
     ++evictions_;
     ever_evicted_[id] = 1; // the next read of this entry is the cache paying twice
     release_entry_pages(id);
@@ -993,6 +1009,29 @@ bool ExpertStreamSource::load_layer(int il, const int32_t * ids, int n_ids) {
     }
     account_demand(il, n_unique);
     maybe_sample_dense();
+
+    if (jobs_.size() > 1) {
+        std::sort(jobs_.begin(), jobs_.end(), [](const IoJob & a, const IoJob & b) {
+            if (a.file != b.file) return a.file < b.file;
+            return a.off < b.off;
+        });
+
+        std::vector<IoJob> merged;
+        merged.reserve(jobs_.size());
+        for (const IoJob & j : jobs_) {
+            if (!merged.empty()) {
+                IoJob & prev = merged.back();
+                if (prev.file == j.file &&
+                    prev.off + prev.nbytes == j.off &&
+                    (uint8_t *) prev.dst + prev.nbytes == (uint8_t *) j.dst) {
+                    prev.nbytes += j.nbytes;
+                    continue;
+                }
+            }
+            merged.push_back(j);
+        }
+        jobs_ = std::move(merged);
+    }
 
     const size_t njobs = jobs_.size();
     mgmt_ns_.fetch_add((long long) std::chrono::duration_cast<std::chrono::nanoseconds>(clock_t_::now() - tm0).count());
