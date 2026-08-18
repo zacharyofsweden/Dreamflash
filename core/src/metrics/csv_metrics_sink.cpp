@@ -62,13 +62,12 @@ public:
                      m.rss_file_mib, m.swap_mib, m.mem_available_mib, m.mem_free_mib, m.swap_free_mib,
                      m.loop_overhead_ms, m.mtp_batch, m.mtp_draft_ms, m.drain_ms, m.adopt_ms, m.ra_issue_ms,
                      m.ra_wd_ms);
-        std::fflush(f_);
     }
     void on_summary(const RunSummary & s) override {
         // Run-level trailer parsed by scripts/bench-analyze.py as whitespace-separated key=value
         // tokens (order-independent). New keys are appended freely; older parsers ignore unknowns.
         std::fprintf(f_,
-                     "# summary tokens=%d s/tok=%.3f tok/s=%.3f read_MiB=%.1f "
+                     "# summary tokens=%d s/tok=%.3f tok/s=%.3f eff_tps=%.3f raw_tps=%.3f p1_tps=%.3f p99_gap_ms=%.2f max_gap_ms=%.2f read_MiB=%.1f "
                      "io_s=%.2f compute_s/tok=%.3f io_s/tok=%.3f cache_hit_pct=%.1f "
                      "n_prompt=%d load_s=%.3f prefill_s=%.3f prefill_tps=%.2f stall_s/tok=%.3f mgmt_s/tok=%.3f "
                      "cache_resident_MiB=%.1f cache_budget_MiB=%.1f cache_resizes=%lld "
@@ -80,7 +79,8 @@ public:
                      "ra_committed=%lld ra_passthrough=%lld ra_agree_pct=%.1f ra_gemv_ms/tok=%.2f "
                      "ra_issue_ms/tok=%.2f ra_wd_ms/tok=%.2f drain_s/tok=%.3f adopt_s/tok=%.3f "
                      "evictions=%lld rereads=%lld\n",
-                     s.n_generated, s.s_per_token, s.tokens_per_second, s.moe_read_mib, s.moe_io_seconds,
+                     s.n_generated, s.s_per_token, s.tokens_per_second, s.effective_tokens_per_second,
+                     s.raw_tokens_per_second, s.p1_tok_s, s.p99_gap_ms, s.max_gap_ms, s.moe_read_mib, s.moe_io_seconds,
                      s.moe_compute_s_per_token, s.moe_io_s_per_token, s.cache_hit_pct, s.n_prompt, s.load_seconds,
                      s.prefill_seconds, s.prefill_seconds > 0 ? s.n_prompt / s.prefill_seconds : 0.0,
                      s.moe_stall_s_per_token, s.moe_mgmt_s_per_token, s.cache_resident_mib, s.cache_budget_mib,

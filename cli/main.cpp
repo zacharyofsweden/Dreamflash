@@ -788,8 +788,9 @@ int main(int argc, char ** argv) {
     } else {
         std::printf("\n\n");
     }
-    std::printf("generation: %d tokens, %.3f s/token (%.3f tok/s)\n", s.n_generated, s.s_per_token,
-                s.tokens_per_second);
+    std::printf("generation: %d tokens, %.3f s/token (effective: %.3f tok/s | raw decode: %.3f tok/s | 1%% low: %.3f tok/s | p99 gap: %.2f ms | max gap: %.2f ms)\n",
+                s.n_generated, s.effective_s_per_token, s.effective_tokens_per_second, s.raw_tokens_per_second,
+                s.p1_tok_s, s.p99_gap_ms, s.max_gap_ms);
     // Compute decomposition (0 s/tok CPU means the platform couldn't measure it — Windows host).
     // occupancy = CPU-time ÷ (wall × threads): ~1 is compute-bound, well under 1 is a throttled or
     // preempted core; major faults/token > 0 means dense weights re-faulted from flash inside decode.

@@ -1170,6 +1170,9 @@ RunResult Session::generate(const GenerateRequest & req,
     // detokenization, rendering, the sinks) is charged to nobody and disappears from tok/s. Mark
     // where the last decode ended so each token can report the gap it actually waited through.
     auto loop_mark = clock_t_::now();
+    const auto gen_start_time = loop_mark;
+    auto prev_tok_time = gen_start_time;
+    std::vector<double> token_gaps_ms;
     double loop_overhead_s = 0.0;
 
     // Absolute position the next decoded token occupies. Prefill left the context filled up to
@@ -1381,6 +1384,11 @@ RunResult Session::generate(const GenerateRequest & req,
         }
         for (size_t e = 0; e < confirmed.size() && n_gen < req.n_predict; ++e) {
             const llama_token out = confirmed[e];
+            auto now_tok = clock_t_::now();
+            double gap_ms = secs(prev_tok_time, now_tok) * 1000.0;
+            prev_tok_time = now_tok;
+            token_gaps_ms.push_back(gap_ms);
+
             char piece[256];
             int np = llama_token_to_piece(im.vocab, out, piece, sizeof(piece), 0, true);
             std::string delta = np > 0 ? std::string(piece, np) : std::string();
@@ -1447,11 +1455,36 @@ RunResult Session::generate(const GenerateRequest & req,
     ++im.turn; // this turn is written; label the next one apart
 
     // ── summary ──
+    const double total_effective_s = secs(gen_start_time, clock_t_::now());
     RunSummary & s = res.summary;
     s.n_generated = n_gen;
     s.gen_seconds = gen_seconds;
-    s.s_per_token = n_gen ? gen_seconds / n_gen : 0.0;
+    s.s_per_token = n_gen ? total_effective_s / n_gen : 0.0;
     s.tokens_per_second = gen_seconds > 0 ? n_gen / gen_seconds : 0.0;
+    s.raw_tokens_per_second = s.tokens_per_second;
+    s.effective_tokens_per_second = total_effective_s > 0 ? n_gen / total_effective_s : 0.0;
+    s.effective_s_per_token = s.s_per_token;
+
+    if (!token_gaps_ms.empty()) {
+        std::sort(token_gaps_ms.begin(), token_gaps_ms.end());
+        auto get_pct = [&](double p) {
+            if (token_gaps_ms.empty()) return 0.0;
+            if (token_gaps_ms.size() == 1) return token_gaps_ms[0];
+            double rank = p * (token_gaps_ms.size() - 1);
+            size_t lower = (size_t) rank;
+            size_t upper = lower + 1;
+            if (upper >= token_gaps_ms.size()) return token_gaps_ms.back();
+            double weight = rank - lower;
+            return token_gaps_ms[lower] * (1.0 - weight) + token_gaps_ms[upper] * weight;
+        };
+        s.p95_gap_ms = get_pct(0.95);
+        s.p99_gap_ms = get_pct(0.99);
+        s.max_gap_ms = token_gaps_ms.back();
+        s.p50_tok_s = get_pct(0.50) > 0 ? 1000.0 / get_pct(0.50) : 0.0;
+        s.p95_tok_s = get_pct(0.05) > 0 ? 1000.0 / get_pct(0.05) : 0.0; // 95th percentile throughput
+        s.p5_tok_s  = get_pct(0.95) > 0 ? 1000.0 / get_pct(0.95) : 0.0; // 5th percentile throughput
+        s.p1_tok_s  = get_pct(0.99) > 0 ? 1000.0 / get_pct(0.99) : 0.0; // 1st percentile throughput (1% low)
+    }
     // Close the accounting: the tail after the last decode belongs to no row, so add it here.
     loop_overhead_s += secs(loop_mark, clock_t_::now());
     s.loop_overhead_s_per_token = n_gen ? loop_overhead_s / n_gen : 0.0;

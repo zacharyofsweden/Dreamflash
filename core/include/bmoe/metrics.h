@@ -104,6 +104,19 @@ struct RunSummary {
     double s_per_token = 0.0;
     double tokens_per_second = 0.0;
 
+    // Effective vs Raw throughput metrics & tail latency statistics (Mission Priority 1)
+    double effective_tokens_per_second = 0.0;
+    double effective_s_per_token = 0.0;
+    double raw_tokens_per_second = 0.0;
+    double p1_tok_s = 0.0;
+    double p5_tok_s = 0.0;
+    double p50_tok_s = 0.0;
+    double p95_tok_s = 0.0;
+    double p99_tok_s = 0.0;
+    double p95_gap_ms = 0.0;
+    double p99_gap_ms = 0.0;
+    double max_gap_ms = 0.0;
+
     // Startup phase (additive telemetry): model load + streaming setup, and prefill.
     // TTFT ~= load_seconds + prefill_seconds; prefill tok/s = n_prompt / prefill_seconds.
     // In a multi-turn chat n_prompt is the tokens actually prefilled THIS turn (the suffix

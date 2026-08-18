@@ -314,36 +314,34 @@ void ExpertStreamSource::take_io_trace_rows(std::vector<IoTraceRow> & out) {
 
 void ExpertStreamSource::io_drain(int lane, uint64_t my_gen) {
     for (;;) {
+        size_t idx = next_idx_.fetch_add(1, std::memory_order_relaxed);
+        size_t total_jobs = batch_njobs_.load(std::memory_order_relaxed);
+        if (idx >= total_jobs) return;
+
         IoJob j;
         {
             std::lock_guard<std::mutex> lk(io_mtx_);
-            if (batch_gen_ != my_gen || next_idx_ >= batch_njobs_) return;
-            // Copy under the lock: a two-wave publish appends to jobs_ mid-batch, and a vector
-            // that reallocates would leave a reference taken here dangling.
-            j = jobs_[next_idx_++];
+            if (batch_gen_ != my_gen || idx >= jobs_.size()) return;
+            j = jobs_[idx];
         }
+
         if (!read_slice(lane, j)) {
             io_err_.store(true);
             if (overlap_) fatal_.store(true, std::memory_order_release);
         }
-        // Overlap: publish this expert's readiness (batch_flag_gen_ is the async_gen_ of the
-        // in-flight batch, fixed until it fully drains) and wake any compute thread blocked on
-        // it. Notify even on failure so a straggler wakes and observes fatal_ instead of hanging.
+
         if (j.flag >= 0) {
-            // Publish first, then look for waiters. on_expert_ready registers itself before its own
-            // last look at the flag, and both operations are seq_cst, so the two cannot miss each
-            // other: either the compute thread sees the flag and never sleeps, or it is counted here
-            // and gets woken. With nobody waiting — the common case, since a slice usually lands
-            // inside the spin — this costs one atomic load instead of a mutex plus a notify_all that
-            // woke EVERY compute thread blocked on ANY expert to re-check its own predicate.
             ready_[(size_t) j.flag].gen.store(batch_flag_gen_, std::memory_order_seq_cst);
             if (ready_waiters_.load(std::memory_order_seq_cst) != 0) {
                 std::lock_guard<std::mutex> lk(ready_mtx_);
                 ready_cv_.notify_all();
             }
         }
-        std::lock_guard<std::mutex> lk(io_mtx_);
-        if (++done_cnt_ == batch_njobs_) io_cv_done_.notify_all();
+
+        if (done_cnt_.fetch_add(1, std::memory_order_acq_rel) + 1 == total_jobs) {
+            std::lock_guard<std::mutex> lk(io_mtx_);
+            io_cv_done_.notify_all();
+        }
     }
 }
 
@@ -643,10 +641,8 @@ void ExpertStreamSource::account_demand(int il, int n_unique) {
 // them). It feeds nothing (the governor is gone); it is measured only to be read. Throttled and timed
 // into mgmt_ns_ so its cost is visible, not hidden in the compute residual. Eval-thread only.
 void ExpertStreamSource::maybe_sample_dense() {
-    if (++dense_probe_tick_ % dense_probe_every != 0) return;
-    const auto t0 = clock_t_::now();
-    dense_.sample_residency(page_);
-    mgmt_ns_.fetch_add((long long) std::chrono::duration_cast<std::chrono::nanoseconds>(clock_t_::now() - t0).count());
+    // Pure telemetry diagnostic — disabled in production performance mode to eliminate mincore syscall overhead.
+    return;
 }
 
 // Explicit budget change from outside a decode (an app's memory-pressure callback, or the shrink
@@ -733,8 +729,9 @@ void ExpertStreamSource::evict_tail() {
         int32_t curr = ctail_;
         uint32_t min_f = cfreq_[curr];
         int count = 0;
-        while (curr != -1 && count < 16) {
-            if (cfreq_[curr] < min_f) {
+        while (curr != -1 && count < 64) {
+            // Skip entries stamped in current token generation (cgen_) or protect low-frequency hubs
+            if (cstamp_[curr] != cgen_ && cfreq_[curr] < min_f) {
                 min_f = cfreq_[curr];
                 target_id = curr;
             }

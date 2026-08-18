@@ -84,8 +84,12 @@ def analyze(csv_path):
         try: return float(summ.get(k, ""))
         except ValueError: return 0.0
     return {
-        "n": n, "mean": n / total_s if total_s else 0.0, "min": tps[0], "max": tps[-1],
+        "n": n, "mean": g("eff_tps") if g("eff_tps") > 0 else (n / total_s if total_s else 0.0),
+        "raw_mean": g("raw_tps") if g("raw_tps") > 0 else (n / total_s if total_s else 0.0),
+        "p1": g("p1_tps") if g("p1_tps") > 0 else pct(tps, 0.01),
+        "min": tps[0], "max": tps[-1],
         "median": statistics.median(tps), "p5": pct(tps, 0.05), "p95": pct(tps, 0.95),
+        "p99_gap_ms": g("p99_gap_ms"), "max_gap_ms": g("max_gap_ms"),
         "cache_hit": summ.get("cache_hit_pct", "-"),
         "read_MiB_tok": (g("read_MiB") / n) if n else 0.0,
         "stall_ms_tok": (statistics.mean(stalls) if stalls else None),

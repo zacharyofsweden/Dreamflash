@@ -52,7 +52,7 @@ bool fd_ok(fd_t fd) {
 }
 
 fd_t open_read(const char * path, bool direct) {
-    DWORD flags = FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED | (direct ? FILE_FLAG_NO_BUFFERING : 0);
+    DWORD flags = FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED | FILE_FLAG_RANDOM_ACCESS | (direct ? FILE_FLAG_NO_BUFFERING : 0);
     HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, flags, nullptr);
     return (fd_t) h;
 }
@@ -110,7 +110,7 @@ bool vm_commit(void * p, size_t sz) {
     return VirtualAlloc(p, sz, MEM_COMMIT, PAGE_READWRITE) != nullptr;
 }
 void vm_evict(void * p, size_t sz) {
-    if (sz) VirtualFree(p, sz, MEM_DECOMMIT);
+    if (sz) VirtualAlloc(p, sz, MEM_RESET, PAGE_READWRITE);
 }
 void vm_release(void * p, size_t /*sz*/) {
     if (p) VirtualFree(p, 0, MEM_RELEASE);

@@ -310,8 +310,9 @@ private:
     std::mutex io_mtx_;
     std::condition_variable io_cv_, io_cv_done_;
     uint64_t batch_gen_ = 0;
-    size_t batch_njobs_ = 0;
-    size_t next_idx_ = 0, done_cnt_ = 0;
+    std::atomic<size_t> batch_njobs_{0};
+    std::atomic<size_t> next_idx_{0};
+    std::atomic<size_t> done_cnt_{0};
     bool io_stop_ = false;
     std::atomic<bool> io_err_{false};
     uint32_t batch_flag_gen_ = 0; // async_gen_ of the batch in flight; snapshot under io_mtx_ at publish

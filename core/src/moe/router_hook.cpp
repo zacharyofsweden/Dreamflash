@@ -1406,13 +1406,15 @@ bool RouterHook::on_eval(ggml_tensor * t, bool ask) {
 
         const int nu = (int) t->ne[0], nt = (int) t->ne[1];
 
-        std::vector<uint8_t> topk_host_buf;
+        static thread_local uint8_t topk_gpu_buf[4096];
         bool is_gpu_topk = (t->buffer && !ggml_backend_buffer_is_host(t->buffer));
         if (is_gpu_topk) {
-            topk_host_buf.resize(ggml_nbytes(t));
-            ggml_backend_tensor_get(t, topk_host_buf.data(), 0, ggml_nbytes(t));
+            size_t nb = ggml_nbytes(t);
+            if (nb <= sizeof(topk_gpu_buf)) {
+                ggml_backend_tensor_get(t, topk_gpu_buf, 0, nb);
+            }
         }
-        void * topk_ptr = is_gpu_topk ? topk_host_buf.data() : t->data;
+        void * topk_ptr = is_gpu_topk ? topk_gpu_buf : t->data;
 
         // Route-ahead, in submission order: first the watchdog sample and the ranking job for
         // layer il+N (both need the ROUTER's ids, still untouched here), then the commit — BEFORE
@@ -1429,7 +1431,10 @@ bool RouterHook::on_eval(ggml_tensor * t, bool ask) {
             route_ahead_submit(t, il, nu, nt);
             apply_route_ahead(t, il, nu, nt);
             if (is_gpu_topk) {
-                ggml_backend_tensor_get(t, topk_host_buf.data(), 0, ggml_nbytes(t));
+                size_t nb = ggml_nbytes(t);
+                if (nb <= sizeof(topk_gpu_buf)) {
+                    ggml_backend_tensor_get(t, topk_gpu_buf, 0, nb);
+                }
             }
         }
 

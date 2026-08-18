@@ -118,6 +118,29 @@ long long FileReader::read(int lane, void * dst, uint64_t off, uint64_t nbytes) 
         return moved; // no aligned window here: what was asked for is what was pulled
     }
 
+    // Zero-copy direct path: when destination pointer, offset, and length are all aligned to sector boundary
+    const bool is_aligned_direct = (direct_ &&
+                                   ((uintptr_t) dst & (align_ - 1)) == 0 &&
+                                   (off & (align_ - 1)) == 0 &&
+                                   (nbytes & (align_ - 1)) == 0 &&
+                                   (fsize_ == 0 || off + nbytes <= fsize_));
+
+    if (is_aligned_direct) {
+        const auto t0 = clock_t_::now();
+        for (uint64_t a = off; a < off + nbytes;) {
+            long long got = pio::pread_at(fd, (char *) dst + (a - off), (size_t) (off + nbytes - a), a);
+            if (got <= 0) {
+                std::fprintf(stderr, "bmoe: direct pread failed at %llu\n", (unsigned long long) a);
+                return -1;
+            }
+            a += (uint64_t) got;
+        }
+        const auto t1 = clock_t_::now();
+        syscall_ns_.fetch_add((long long) std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
+        read_bytes_.fetch_add(nbytes);
+        return (long long) nbytes;
+    }
+
     const uint64_t a0 = off & ~(uint64_t) (align_ - 1);
     const uint64_t a1 = (off + nbytes + align_ - 1) & ~(uint64_t) (align_ - 1);
     const size_t len = (size_t) (a1 - a0);
