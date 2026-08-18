@@ -656,6 +656,8 @@ int main(int argc, char ** argv) {
             cfg.moe.force_cache = true;
         else if (a == "--overlap")
             cfg.moe.overlap = true;
+        else if (a == "--pre-stage")
+            cfg.moe.pre_stage = true;
         else if (a == "--io-two-wave")
             cfg.moe.io_two_wave = true;
         else if (a == "--prefetch")

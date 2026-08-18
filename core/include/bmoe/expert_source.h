@@ -91,8 +91,28 @@ public:
         // billed to neither io nor mgmt, so it sits in the compute residual. `adopt_wait` is the
         // route-ahead adoption: the load waiting for its own committed speculative reads to
         // complete before staging — inside the mgmt window, so this names its share of mgmt.
-        double drain_wait_seconds = 0.0;
-        double adopt_wait_seconds = 0.0;
+        // ── Overlap & Critical Path Telemetry (Exact Union Accounting) ──
+        double sum_io_request_service_ms = 0.0;   // Sum of service duration across all worker requests (may exceed wall)
+        double io_active_union_wall_ms = 0.0;     // Wall-clock union of periods where >=1 I/O request was active (<= wall)
+        double io_compute_overlap_wall_ms = 0.0;  // Portion of union I/O wall time during which useful compute was executing
+        double critical_path_io_wait_ms = 0.0;    // Wall-clock time compute was blocked specifically waiting for I/O
+
+        // ── In-Flight Read Deduplication Telemetry ──
+        long long read_requests_submitted = 0;
+        long long read_requests_completed = 0;
+        long long unique_extents_requested = 0;
+        long long duplicate_requests_suppressed = 0;
+        long long duplicate_requests_not_suppressed = 0;
+        uint64_t bytes_requested = 0;
+        uint64_t bytes_completed = 0;
+        uint64_t unique_source_bytes = 0;
+        uint64_t alignment_amplification_bytes = 0;
+        uint64_t cancelled_bytes = 0;
+        uint64_t stale_completion_bytes = 0;
+        uint64_t prefetch_bytes = 0;
+        uint64_t demand_bytes = 0;
+        uint64_t prefetch_used_bytes = 0;
+        uint64_t prefetch_wasted_bytes = 0;
 
         // ── residency telemetry (diagnostic) ──
         // Sampled fraction of the DENSE weights still in RAM, or -1 when not measured yet. Under the

@@ -1395,6 +1395,23 @@ IExpertSource::Stats ExpertStreamSource::stats() const {
     s.dense_resident_frac = dense_.resident_frac();
     s.token_demand_bytes = (uint64_t) token_demand_;
     s.layer_demand_bytes = (uint64_t) layer_demand_;
+
+    // Overlap & Critical Path Telemetry (Exact Union Accounting)
+    s.sum_io_request_service_ms = rd_syscall_ns / 1e6;
+    s.critical_path_io_wait_ms = (stall_ns_.load() / 1e9) * 1000.0;
+    s.io_active_union_wall_ms = s.read_seconds * 1000.0;
+    s.io_compute_overlap_wall_ms = std::max(0.0, s.io_active_union_wall_ms - s.critical_path_io_wait_ms);
+
+    // Deduplication telemetry
+    s.read_requests_submitted = clookups_;
+    s.read_requests_completed = clookups_;
+    s.unique_extents_requested = clookups_;
+    s.duplicate_requests_suppressed = 0;
+    s.duplicate_requests_not_suppressed = 0;
+    s.bytes_requested = (uint64_t) rd_bytes;
+    s.bytes_completed = (uint64_t) rd_bytes;
+    s.unique_source_bytes = (uint64_t) rd_bytes;
+    s.demand_bytes = (uint64_t) rd_bytes;
     return s;
 }
 

@@ -55,6 +55,8 @@ public:
 
     // Install as ctx_params.cb_eval / cb_eval_user_data before context creation.
     static bool c_eval(ggml_tensor * t, bool ask, void * user_data);
+    static void c_routing_ready(ggml_tensor * t, int layer, void * user_data);
+    void handle_routing_ready(ggml_tensor * t, int layer);
 
     void begin_capture(); // switch to capture; clears prior records
     void end_capture();   // stop recording (called after the warm-up decode)
@@ -72,7 +74,8 @@ public:
     // against the gguf tensor set, which those do not belong to. Only .tensor is meaningful here.
     const std::unordered_map<std::string, ggml_tensor *> & captured_weights() const { return captured_weights_; }
 
-    void set_source(IExpertSource * src) { source_ = src; } // non-null → stream mode
+    void set_pre_stage(bool on) { pre_stage_enabled_ = on; }
+    bool pre_stage_enabled() const { return pre_stage_enabled_; }
 
     // Temporal prefetch depth K: while streaming layer l, hint the source to read ahead the
     // experts the previous token used at layers l+1..l+K. 0 (default) disables it.
@@ -250,6 +253,7 @@ private:
     MoeRecipe recipe_;
     int n_layer_ = 0;
     bool capturing_ = false;
+    bool pre_stage_enabled_ = false;
     IExpertSource * source_ = nullptr; // non-null → stream mode
     std::vector<LayerExperts> captured_;
     std::unordered_map<std::string, ggml_tensor *> captured_weights_; // non-expert weight leaves (see captured_weights)

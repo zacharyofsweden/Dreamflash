@@ -70,6 +70,7 @@ struct MoeStreamConfig {
     // expert (via the fork's expert-ready hook) only if that expert's slice is not yet in.
     // Requires the Helldez/llama.cpp fork submodule (the hook); run() fails fast otherwise.
     bool overlap = false;
+    bool pre_stage = false; // routing-ready early pre-stage loading
 
     // Two-wave batch publish (#118). A layer's read batch normally becomes visible to the I/O
     // lanes only after ALL of its staging finished — up to three page-commit syscalls per cold

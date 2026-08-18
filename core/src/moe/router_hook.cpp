@@ -1521,4 +1521,30 @@ bool RouterHook::on_eval(ggml_tensor * t, bool ask) {
     return true;
 }
 
+void RouterHook::c_routing_ready(ggml_tensor * t, int layer, void * user_data) {
+    if (user_data) static_cast<RouterHook *>(user_data)->handle_routing_ready(t, layer);
+}
+
+void RouterHook::handle_routing_ready(ggml_tensor * t, int layer) {
+    if (!pre_stage_enabled_ || !t || !t->data || !source_ || layer < 0 || layer >= n_layer_) return;
+    const int nu = (int) t->ne[0], nt = (int) t->ne[1];
+    static thread_local uint8_t topk_gpu_buf[4096];
+    bool is_gpu_topk = (t->buffer && !ggml_backend_buffer_is_host(t->buffer));
+    if (is_gpu_topk) {
+        size_t nb = ggml_nbytes(t);
+        if (nb <= sizeof(topk_gpu_buf)) {
+            ggml_backend_tensor_get(t, topk_gpu_buf, 0, nb);
+        }
+    }
+    void * topk_ptr = is_gpu_topk ? topk_gpu_buf : t->data;
+    std::vector<int32_t> ids;
+    ids.reserve((size_t) nu * nt);
+    for (int j = 0; j < nt; ++j) {
+        for (int k = 0; k < nu; ++k) {
+            ids.push_back(*id_at_ptr(topk_ptr, t, j, k));
+        }
+    }
+    source_->load_layer(layer, ids.data(), (int) ids.size());
+}
+
 } // namespace bmoe

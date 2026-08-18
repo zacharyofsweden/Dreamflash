@@ -18,10 +18,20 @@ struct TokenMetrics {
     int step = 0;            // 1-based index of this token
     int steps = 0;           // n_predict target
     double wall_ms = 0.0;    // total wall time for this token
-    double io_ms = 0.0;      // flash read time this token (serial: subset of wall; overlap: lane-busy sum)
-    double mgmt_ms = 0.0;    // cache-management time (vm commit + evict + LRU bookkeeping) this token
-    double compute_ms = 0.0; // residual: serial wall - io - mgmt; overlap wall - stall - mgmt
-    double stall_ms = 0.0;   // overlap only: wall time the FFN kernel blocked on flash (0 when serial)
+    double gpu_kernel_ms = 0.0;          // 1. actual GPU kernel execution time (dense layers + topk)
+    double gpu_sync_ms = 0.0;            // 2. GPU scheduler/synchronization time (barrier wait at ffn_moe_topk)
+    double gpu_router_transfer_ms = 0.0; // 3. GPU->CPU router-ID transfer time (ggml_backend_tensor_get)
+    double cpu_moe_ms = 0.0;             // 4. CPU MoE compute time (expert GEMV matrix-vector multiplication)
+    double ssd_service_ms = 0.0;         // 5. SSD request service time (total wall time of NVMe reads)
+    double ssd_stall_ms = 0.0;           // 6. critical-path time waiting specifically for SSD data
+    double ssd_overlapped_ms = 0.0;      // 7. I/O that successfully overlaps compute (ssd_service - ssd_stall)
+    double cache_mgmt_ms = 0.0;          // 8. cache management time (TinyLFU/LRU, vm_commit, evict)
+    double cpu_sched_wait_ms = 0.0;      // 9. CPU scheduler/threadpool waiting time
+    double output_bookkeeping_ms = 0.0;  // 10. output/rendering/bookkeeping time
+    double io_ms = 0.0;      // flash read time this token (legacy field)
+    double mgmt_ms = 0.0;    // cache-management time (legacy field)
+    double compute_ms = 0.0; // residual (legacy field)
+    double stall_ms = 0.0;   // overlap stall (legacy field)
     // Named eval-thread costs that otherwise hide inside a residual (all 0 when the feature that
     // pays them is off). drain_ms sits inside compute_ms: the async load waiting out the previous
     // layer's batch before reusing its flags. adopt_ms sits inside mgmt_ms: the route-ahead load
@@ -134,6 +144,18 @@ struct RunSummary {
     double moe_mgmt_s_per_token = 0.0;  // cache-management time per token (commit + evict + LRU)
     double moe_stall_s_per_token = 0.0; // overlap only: per-token wall the kernel waited on flash
     double cache_hit_pct = -1.0;        // -1 when no cache
+
+    // Critical-path 11-component non-overlapping per-token timings (in ms)
+    double gpu_kernel_ms_per_tok = 0.0;
+    double gpu_sync_ms_per_tok = 0.0;
+    double gpu_router_transfer_ms_per_tok = 0.0;
+    double cpu_moe_ms_per_tok = 0.0;
+    double ssd_service_ms_per_tok = 0.0;
+    double ssd_stall_ms_per_tok = 0.0;
+    double ssd_overlapped_ms_per_tok = 0.0;
+    double cache_mgmt_ms_per_tok = 0.0;
+    double cpu_sched_wait_ms_per_tok = 0.0;
+    double output_bookkeeping_ms_per_tok = 0.0;
 
     // Compute decomposition, generation phase only (measured whether or not streaming is on, since
     // dense-weight faults appear in the mmap baseline too). majflt_per_token ≫ 0 flags a residency

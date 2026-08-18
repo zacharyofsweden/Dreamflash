@@ -54,9 +54,11 @@ public:
     void on_token(const TokenMetrics & m) override {
         write_header(); // a caller that never sent RunInfo still gets a readable file
         std::fprintf(f_,
-                     "%d,%d,%.3f,%.3f,%.3f,%llu,%.2f,%.3f,%.3f,%llu,%.3f,%.3f,%d,%.2f,%.1f,%.1f,%.1f,"
+                     "%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%llu,%.2f,%.3f,%.3f,%llu,%.3f,%.3f,%d,%.2f,%.1f,%.1f,%.1f,"
                      "%.1f,%.1f,%.1f,%.1f,%.1f,%.3f,%d,%.3f,%.3f,%.3f,%.3f,%.3f\n",
-                     m.step, m.steps, m.wall_ms, m.io_ms, m.compute_ms, (unsigned long long) m.read_bytes,
+                     m.step, m.steps, m.wall_ms, m.gpu_kernel_ms, m.gpu_sync_ms, m.gpu_router_transfer_ms,
+                     m.cpu_moe_ms, m.ssd_service_ms, m.ssd_stall_ms, m.ssd_overlapped_ms, m.cache_mgmt_ms,
+                     m.cpu_sched_wait_ms, m.output_bookkeeping_ms, m.io_ms, (unsigned long long) m.read_bytes,
                      m.cache_hit_pct, m.stall_ms, m.mgmt_ms, (unsigned long long) m.majflt, m.cpu_ms,
                      m.dense_resident_frac, m.turn, m.majflt_mib, m.cache_budget_mib, m.rss_mib, m.rss_anon_mib,
                      m.rss_file_mib, m.swap_mib, m.mem_available_mib, m.mem_free_mib, m.swap_free_mib,
@@ -102,15 +104,9 @@ private:
     void write_header() {
         if (header_) return;
         header_ = true;
-        // stall_ms (0 when serial), mgmt_ms (cache-management + the dense probe, split out of the
-        // compute residual), majflt/cpu_ms (the fault + CPU-time decomposition of what remains of
-        // "compute"), dense_resident_frac (how much of the dense set is still in RAM; -1 = unmeasured),
-        // then the memory block. Consumers read columns by name, so order is not a contract.
-        // The tail names costs that would otherwise hide inside another column: mtp_batch and
-        // mtp_draft_ms describe a speculative group (one decode, several rows, the cost on the
-        // first), and drain_ms / ra_issue_ms / ra_wd_ms come out of compute_ms while adopt_ms comes
-        // out of mgmt_ms — see TokenMetrics. All 0 when the feature that pays them is off.
-        std::fprintf(f_, "step,steps,wall_ms,io_ms,compute_ms,read_bytes,cache_hit_pct,stall_ms,mgmt_ms,majflt,cpu_ms,"
+        std::fprintf(f_, "step,steps,wall_ms,gpu_kernel_ms,gpu_sync_ms,gpu_router_transfer_ms,cpu_moe_ms,"
+                         "ssd_service_ms,ssd_stall_ms,ssd_overlapped_ms,cache_mgmt_ms,cpu_sched_wait_ms,"
+                         "output_bookkeeping_ms,io_ms,read_bytes,cache_hit_pct,stall_ms,mgmt_ms,majflt,cpu_ms,"
                          "dense_resident_frac,turn,majflt_mib,cache_budget_mib,rss_mib,rss_anon_mib,"
                          "rss_file_mib,swap_mib,mem_available_mib,mem_free_mib,swap_free_mib,loop_overhead_ms,"
                          "mtp_batch,mtp_draft_ms,drain_ms,adopt_ms,ra_issue_ms,ra_wd_ms\n");

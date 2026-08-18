@@ -513,6 +513,9 @@ std::unique_ptr<Session> Session::open(const SessionConfig & cfg,
     if (cfg.moe.enabled || compute_trace) {
         cparams.cb_eval = &RouterHook::c_eval;
         cparams.cb_eval_user_data = im.hook.get();
+        cparams.cb_routing_ready = &RouterHook::c_routing_ready;
+        cparams.cb_routing_ready_user_data = im.hook.get();
+        im.hook->set_pre_stage(cfg.moe.pre_stage);
     }
     // Rejecting a draft means rewinding the KV to the last accepted position. With recurrent-state
     // snapshots the rewind is a cheap restore; without them llama.cpp has to fall back to replaying
