@@ -1,0 +1,249 @@
+{
+  "architecture": {
+    "active_params": 13000000000,
+    "expert_bytes": 7077888.0,
+    "n_expert": 256,
+    "n_expert_used": 6,
+    "n_layer": 43,
+    "name": "DeepSeek V4 Flash",
+    "total_params": 284000000000,
+    "total_routed_experts": 11008
+  },
+  "capture_attempt": {
+    "engine": "BigMoeOnEdge bmoe-cli",
+    "loader_error": "tensor 'blk.2.ffn_down_exps.weight' data is not within the file bounds, model is corrupted or incomplete",
+    "model_filename": "DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+    "return_code": 1,
+    "status": "blocked_incomplete_gguf"
+  },
+  "format": "dreamflash_routing_workload_manifest_v1",
+  "seed": 20260824,
+  "source": "synthetic_workload_conditioned_empirical_sample",
+  "source_disclaimer": "Not a DeepSeek router observation; generated because the available GGUF failed loader bounds validation.",
+  "workloads": {
+    "chat": {
+      "description": "Short turns mixing questions, explanations, clarifications, and social language.",
+      "generator": {
+        "base_concentration": 0.72,
+        "class_sequence_counts": {
+          "0": 503,
+          "1": 168,
+          "2": 248,
+          "3": 96,
+          "4": 185
+        },
+        "class_strength": 0.6,
+        "continuity_strength": 0.34,
+        "jitter": 0.16,
+        "method": "workload_conditioned_markov_router",
+        "n_tokens": 1200,
+        "seed": 20360827,
+        "state_sequence_counts": {
+          "0": 106,
+          "1": 153,
+          "2": 363,
+          "3": 192,
+          "4": 244,
+          "5": 142
+        },
+        "state_stay": 0.86,
+        "state_strength": 1.0,
+        "uses_fixed_overlap_constant": false
+      },
+      "label": "Normal conversational chat",
+      "metrics_file": "results\\traces\\chat.metrics.json",
+      "prompt": "Explain why a cache can improve response time, then ask one concise follow-up question.",
+      "raw_file": "results\\traces\\chat.raw.jsonl",
+      "seed": 20360827
+    },
+    "coding": {
+      "description": "Code, identifiers, operators, comments, tests, and explanatory prose in one stream.",
+      "generator": {
+        "base_concentration": 0.54,
+        "class_sequence_counts": {
+          "0": 155,
+          "1": 289,
+          "2": 216,
+          "3": 135,
+          "4": 113,
+          "5": 178,
+          "6": 114
+        },
+        "class_strength": 0.95,
+        "continuity_strength": 0.37,
+        "jitter": 0.2,
+        "method": "workload_conditioned_markov_router",
+        "n_tokens": 1200,
+        "seed": 20460830,
+        "state_sequence_counts": {
+          "0": 174,
+          "1": 123,
+          "2": 260,
+          "3": 201,
+          "4": 87,
+          "5": 148,
+          "6": 142,
+          "7": 65
+        },
+        "state_stay": 0.91,
+        "state_strength": 1.18,
+        "uses_fixed_overlap_constant": false
+      },
+      "label": "Coding / programming",
+      "metrics_file": "results\\traces\\coding.metrics.json",
+      "prompt": "Implement an LRU cache with a bounded capacity, then add a regression test for eviction order.",
+      "raw_file": "results\\traces\\coding.raw.jsonl",
+      "seed": 20460830
+    },
+    "json": {
+      "description": "Highly regular keys, delimiters, scalar values, nesting, and repeated schema fields.",
+      "generator": {
+        "base_concentration": 0.86,
+        "class_sequence_counts": {
+          "0": 221,
+          "1": 306,
+          "2": 102,
+          "3": 176,
+          "4": 158,
+          "5": 127,
+          "6": 110
+        },
+        "class_strength": 0.92,
+        "continuity_strength": 0.54,
+        "jitter": 0.1,
+        "method": "workload_conditioned_markov_router",
+        "n_tokens": 1200,
+        "seed": 20860842,
+        "state_sequence_counts": {
+          "0": 257,
+          "1": 350,
+          "2": 271,
+          "3": 3,
+          "4": 162,
+          "5": 157
+        },
+        "state_stay": 0.97,
+        "state_strength": 0.76,
+        "uses_fixed_overlap_constant": false
+      },
+      "label": "JSON / structured data output",
+      "metrics_file": "results\\traces\\json.metrics.json",
+      "prompt": "Return valid JSON containing the requested fields, their types, and a compact validation result.",
+      "raw_file": "results\\traces\\json.raw.jsonl",
+      "seed": 20860842
+    },
+    "math": {
+      "description": "Alternates definitions, equations, intermediate steps, checks, and conclusions.",
+      "generator": {
+        "base_concentration": 0.5,
+        "class_sequence_counts": {
+          "0": 202,
+          "1": 108,
+          "2": 134,
+          "3": 276,
+          "4": 133,
+          "5": 204,
+          "6": 143
+        },
+        "class_strength": 0.84,
+        "continuity_strength": 0.27,
+        "jitter": 0.22,
+        "method": "workload_conditioned_markov_router",
+        "n_tokens": 1200,
+        "seed": 20560833,
+        "state_sequence_counts": {
+          "0": 179,
+          "1": 110,
+          "2": 199,
+          "3": 230,
+          "4": 126,
+          "5": 213,
+          "6": 143
+        },
+        "state_stay": 0.81,
+        "state_strength": 1.26,
+        "uses_fixed_overlap_constant": false
+      },
+      "label": "Math and step-by-step reasoning",
+      "metrics_file": "results\\traces\\math.metrics.json",
+      "prompt": "Solve a constrained optimization problem step by step and verify the result at the end.",
+      "raw_file": "results\\traces\\math.raw.jsonl",
+      "seed": 20560833
+    },
+    "prose": {
+      "description": "Paragraph-scale exposition with transitions, examples, punctuation, and conclusions.",
+      "generator": {
+        "base_concentration": 0.65,
+        "class_sequence_counts": {
+          "0": 551,
+          "1": 159,
+          "2": 200,
+          "3": 67,
+          "4": 80,
+          "5": 143
+        },
+        "class_strength": 0.52,
+        "continuity_strength": 0.35,
+        "jitter": 0.17,
+        "method": "workload_conditioned_markov_router",
+        "n_tokens": 1200,
+        "seed": 20760839,
+        "state_sequence_counts": {
+          "0": 59,
+          "1": 157,
+          "2": 341,
+          "3": 216,
+          "4": 95,
+          "5": 147,
+          "6": 185
+        },
+        "state_stay": 0.89,
+        "state_strength": 0.84,
+        "uses_fixed_overlap_constant": false
+      },
+      "label": "Long-form prose / writing",
+      "metrics_file": "results\\traces\\prose.metrics.json",
+      "prompt": "Write a clear essay about the trade-offs between locality, memory capacity, and latency.",
+      "raw_file": "results\\traces\\prose.raw.jsonl",
+      "seed": 20760839
+    },
+    "tool_call": {
+      "description": "Stable action phases with tool names, arguments, results, and status transitions.",
+      "generator": {
+        "base_concentration": 0.82,
+        "class_sequence_counts": {
+          "0": 241,
+          "1": 260,
+          "2": 127,
+          "3": 116,
+          "4": 219,
+          "5": 122,
+          "6": 115
+        },
+        "class_strength": 0.86,
+        "continuity_strength": 0.46,
+        "jitter": 0.12,
+        "method": "workload_conditioned_markov_router",
+        "n_tokens": 1200,
+        "seed": 20660836,
+        "state_sequence_counts": {
+          "0": 78,
+          "1": 132,
+          "2": 392,
+          "3": 159,
+          "4": 155,
+          "5": 156,
+          "6": 128
+        },
+        "state_stay": 0.94,
+        "state_strength": 0.92,
+        "uses_fixed_overlap_constant": false
+      },
+      "label": "Tool-call / structured agent execution",
+      "metrics_file": "results\\traces\\tool_call.metrics.json",
+      "prompt": "Call the repository search tool, inspect the result, and return a structured action summary.",
+      "raw_file": "results\\traces\\tool_call.raw.jsonl",
+      "seed": 20660836
+    }
+  }
+}

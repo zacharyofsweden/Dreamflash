@@ -1,0 +1,7 @@
+{
+  "engine": "BigMoeOnEdge bmoe-cli",
+  "loader_error": "tensor 'blk.2.ffn_down_exps.weight' data is not within the file bounds, model is corrupted or incomplete",
+  "model_filename": "DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+  "return_code": 1,
+  "status": "blocked_incomplete_gguf"
+}
