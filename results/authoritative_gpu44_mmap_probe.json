@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "run_date": "2026-08-24",
+  "verdict": "full_gpu_offload_probe_failed_before_first_token",
+  "model": {
+    "path": "D:\\repos\\Dreamflash\\models\\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+    "size_bytes": 57337555712,
+    "architecture": "deepseek4",
+    "layer_count": 43,
+    "expert_count": 160,
+    "expert_used_count": 6
+  },
+  "engine": {
+    "binary": "C:\\Users\\zacha\\BigMoeOnEdge\\build-hip\\bin\\bmoe-cli.exe",
+    "version": "0.19.0",
+    "device": "AMD Radeon RX 7700 XT",
+    "gpu_layers_requested": 44,
+    "gpu_layers_reported": "44/44",
+    "dense_weights": "mmap",
+    "streamed_experts": "CPU",
+    "flash_attention": "enabled"
+  },
+  "command": {
+    "requested_tokens": 1,
+    "context": 64,
+    "ubatch": 8,
+    "threads": 2,
+    "io_threads": 4,
+    "cache_mb": 1500,
+    "moe_stream": true,
+    "speculation": "off",
+    "lossy_shortcuts": false
+  },
+  "runtime": {
+    "started_local": "2026-08-24T13:22:16",
+    "ended_local": "2026-08-24T13:24:07",
+    "warmup_finished": true,
+    "emitted_tokens": 0,
+    "exit_code": -1073741819,
+    "exit_hex": "0xC0000005",
+    "stderr_artifact": "results/real_runs/chat-20260824-132216.stderr.log",
+    "metrics_rows": 0,
+    "physical_telemetry_complete": false
+  },
+  "claim_policy": {
+    "gpu_offload_runtime_verified": false,
+    "hardware_30_gate_passed": false,
+    "hardware_40_gate_passed": false
+  }
+}

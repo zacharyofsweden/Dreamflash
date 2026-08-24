@@ -1,13 +1,18 @@
 [CmdletBinding()]
 param(
-    [string]$EnginePath = "C:\Users\zacha\BigMoeOnEdge\build\cli\bmoe-cli.exe",
-    [string]$ModelPath = "C:\Users\zacha\repos\Dreamflash\models\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+    [string]$EnginePath = "",
+    [string]$ModelPath = "",
     [int]$Windows = 3600,
     [int]$TokensPerWorkload = 450,
     [int]$Context = 2048,
     [int]$Threads = 8,
     [int]$CacheMb = 1500,
     [int]$Ubatch = 128,
+    [ValidateRange(1, 8)]
+    [int]$IoThreads = 4,
+    [int]$GpuLayers = 0,
+    [ValidateSet("mmap", "warm", "anon")]
+    [string]$DenseWeights = "anon",
     [string]$OutputDirectory = "results\real_runs",
     [switch]$Diagnostics
 )
@@ -34,7 +39,9 @@ try {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "run_authoritative_benchmark.ps1") `
             -EnginePath $EnginePath -ModelPath $ModelPath -Workload $workload `
             -Tokens $TokensPerWorkload -Context $Context -Threads $Threads `
-            -CacheMb $CacheMb -Ubatch $Ubatch -OutputDirectory $OutputDirectory `
+            -CacheMb $CacheMb -Ubatch $Ubatch -IoThreads $IoThreads -GpuLayers $GpuLayers `
+            -DenseWeights $DenseWeights `
+            -OutputDirectory $OutputDirectory `
             -Diagnostics:$Diagnostics
         if ($LASTEXITCODE -ne 0) {
             throw "Workload '$workload' failed with exit code $LASTEXITCODE."

@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "audit": {
+    "date": "2026-08-24",
+    "scope": "Static source/docs audit and existing artifacts; no multi-minute benchmark",
+    "engine_source": "C:\\Users\\zacha\\BigMoeOnEdge",
+    "engine_commit": "d2664a7c1395cae82780d701a946f3c89b7e62f1",
+    "llama_cpp_commit": "e68acc5a1bc168c5a963a5f70e961e46427163dd",
+    "dreamflash_head_at_audit": "15a42edb14fbae03a8d286326df7fa17f1cd4e5e"
+  },
+  "model": {
+    "path": "D:\\repos\\Dreamflash\\models\\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+    "size_bytes": 57337555712,
+    "size_gib": 53.3997600079,
+    "architecture": "deepseek4",
+    "n_layer_all": 43,
+    "expert_count": 160,
+    "expert_used_count": 6,
+    "evidence": "results/authoritative_target_run.json"
+  },
+  "verdict": {
+    "authoritative_launcher_current_default": "CPU dense path",
+    "current_observed_offload": "0/44",
+    "recommended_lossless_placement_flags": [
+      "--moe-stream",
+      "--n-gpu-layers",
+      "44",
+      "--dense-weights",
+      "mmap"
+    ],
+    "runtime_verified_on_authoritative_model": false,
+    "quality_changing_flags_required": false,
+    "strict_cpu_gpu_numerical_equivalence_verified": false
+  },
+  "ngl_semantics": [
+    {
+      "value": 0,
+      "gpu_repeating_layers": 0,
+      "gpu_output_layer": false,
+      "cpu_repeating_layers": "0-42",
+      "logged_total": "0/44"
+    },
+    {
+      "value": 43,
+      "gpu_repeating_layers": "1-42",
+      "gpu_output_layer": true,
+      "cpu_repeating_layers": "0",
+      "logged_total": "43/44"
+    },
+    {
+      "value": 44,
+      "gpu_repeating_layers": "0-42",
+      "gpu_output_layer": true,
+      "cpu_repeating_layers": "none",
+      "logged_total": "44/44"
+    },
+    {
+      "value": 99,
+      "gpu_repeating_layers": "0-42",
+      "gpu_output_layer": true,
+      "cpu_repeating_layers": "none",
+      "logged_total": "44/44",
+      "note": "Clamped by the llama.cpp layer-count logic; equivalent placement to 44."
+    }
+  ],
+  "source_backed_facts": [
+    {
+      "id": "gpu-layer-parser",
+      "finding": "bmoe-cli parses -ngl/--n-gpu-layers into RunConfig.n_gpu_layers.",
+      "evidence": "BigMoeOnEdge/cli/main.cpp:589-590"
+    },
+    {
+      "id": "expert-cpu-override",
+      "finding": "Any positive GPU-layer count installs the expert regex override to the generic CPU buffer type.",
+      "evidence": "BigMoeOnEdge/core/src/engine/session.cpp:407-420"
+    },
+    {
+      "id": "tail-layer-assignment",
+      "finding": "GPU layers are assigned from the tail and the output layer is counted in the 44-layer total.",
+      "evidence": "BigMoeOnEdge/third_party/llama.cpp/src/llama-model.cpp:1292-1317,1601-1613"
+    },
+    {
+      "id": "dense-rebind-hazard",
+      "finding": "Anonymous/Pinned dense mode overwrites tensor data pointers without a visible GPU-buffer guard.",
+      "evidence": "BigMoeOnEdge/core/src/moe/dense_weights.cpp:46-68,85-125"
+    }
+  ],
+  "launcher_audit": {
+    "run_authoritative_benchmark.ps1": {
+      "gpu_layers_parameter_default": 0,
+      "gpu_layer_flag_emitted_only_when_positive": true,
+      "dense_weights_flag_emitted": false,
+      "omissions": [
+        "--n-gpu-layers 44",
+        "--dense-weights mmap"
+      ],
+      "evidence": "tools/run_authoritative_benchmark.ps1:14,77-95"
+    },
+    "verify_authoritative_suite.ps1": {
+      "gpu_layers_parameter_default": 0,
+      "forwards_gpu_layers_to_child": true,
+      "evidence": "tools/verify_authoritative_suite.ps1:13,37-42"
+    }
+  },
+  "historical_claim_audit": {
+    "claim": "-ngl 99 with expert tensors on host produces 44/44 dense offload",
+    "claim_source": "BigMoeOnEdge/PERFORMANCE_AND_OPTIMIZATIONS.md:18-21,54,94-103",
+    "accepted_as_authoritative": false,
+    "reason": "The matching local historical launch arguments omit -ngl, the backtrace records 0/44, and the CSV lacks GPU-layer/offload telemetry."
+  },
+  "not_run": [
+    "No multi-minute benchmark",
+    "No runtime GPU-offload probe on the authoritative model",
+    "No CPU/GPU numerical-equivalence gate",
+    "No GPU utilization, VRAM, or PCIe capture"
+  ]
+}

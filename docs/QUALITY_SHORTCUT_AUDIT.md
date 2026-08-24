@@ -18,8 +18,8 @@ command intentionally omits all speculative flags, expert-dropping flags, and ro
 width overrides. It emits a failure instead of producing event evidence when the engine
 cannot load the model or does not emit one progress record per token.
 
-The requested repository model is 2,642,411,520 bytes and the authoritative engine
-rejects it because `blk.2.ffn_down_exps.weight` exceeds file bounds. A separate local
-70.86 GB, 160-expert DeepSeek-V4-Flash file does load, but it is not the requested
-REAP model and cannot support the official claim. Until a complete authoritative REAP
-GGUF is supplied, target throughput and quality parity remain unverified.
+The C: repository copy of the requested model is 2,642,411,520 bytes and the engine
+rejects it because `blk.2.ffn_down_exps.weight` exceeds file bounds. A complete exact
+copy is also present at `D:\repos\Dreamflash\models\...` with the manifest size
+57,337,555,712 bytes; the authoritative launcher now prefers that path. The separate
+70.86 GB, 160-expert model remains non-authoritative and cannot support the claim.

@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "run_date": "2026-08-24",
+  "verdict": "bounded_target_only_run_timeout_before_first_token",
+  "model": {
+    "path": "D:\\repos\\Dreamflash\\models\\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+    "size_bytes": 57337555712,
+    "size_gib": 53.3997600079,
+    "loader_reported_size_gib": 53.39,
+    "size_matches_requested": true,
+    "gguf_version": "V3 (latest)",
+    "kv_count": 60,
+    "tensor_count": 1328,
+    "architecture": "deepseek4",
+    "layer_count": 43,
+    "expert_count": 160,
+    "expert_used_count": 6,
+    "model_type": "MXFP4 MoE"
+  },
+  "engine": {
+    "name": "BigMoeOnEdge bmoe-cli HIP",
+    "binary": "C:\\Users\\zacha\\BigMoeOnEdge\\build-hip\\bin\\bmoe-cli.exe",
+    "version": "0.19.0",
+    "version_check_exit_code": 0,
+    "rocm_path": "C:\\Program Files\\AMD\\ROCm\\7.1\\bin",
+    "device": "AMD Radeon RX 7700 XT",
+    "device_arch": "gfx1101"
+  },
+  "command": {
+    "prompt": "OK",
+    "requested_tokens": 1,
+    "temperature": 0,
+    "requested_context": 64,
+    "requested_ubatch": 8,
+    "threads": 2,
+    "io_threads": 1,
+    "moe_stream": true,
+    "cache_mb": 1500,
+    "progress": true,
+    "csv": true,
+    "route_trace": true,
+    "io_trace": true,
+    "seed": 1,
+    "no_think": true,
+    "argv": [
+      "-m", "D:\\repos\\Dreamflash\\models\\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+      "-p", "OK", "-n", "1", "-c", "64", "-t", "2", "--ubatch", "8",
+      "--no-think", "--temp", "0", "--seed", "1", "--moe-stream", "--cache-mb", "1500",
+      "--io-threads", "1", "--progress",
+      "--csv", "results\\authoritative_target_run_metrics.csv",
+      "--route-trace", "results\\authoritative_target_run_route.csv",
+      "--io-trace", "results\\authoritative_target_run_io.csv"
+    ]
+  },
+  "speculation": {
+    "mode": "off",
+    "dflash": false,
+    "mtp": false,
+    "ngram": false,
+    "draft": false,
+    "drop_cold_experts": false,
+    "n_expert_used_override": false,
+    "prohibited_flags_passed": []
+  },
+  "timing_and_exit": {
+    "started_utc": "2026-08-24T11:53:41.9170634Z",
+    "ended_utc": "2026-08-24T11:56:43.3839072Z",
+    "wall_bound_seconds": 180,
+    "wall_elapsed_ms": 181466.844,
+    "termination_reason": "wall_time_bound",
+    "wrapper_exit_code": 124,
+    "child_exit_code": -1
+  },
+  "generation": {
+    "token_count": 0,
+    "token_emitted": false,
+    "elapsed_token_wall_ms": null,
+    "progress_records": 0,
+    "generated_text": null,
+    "stopped_stage": "post_warmup_before_first_token"
+  },
+  "metrics": {
+    "read_bytes": 1829081088,
+    "read_bytes_source": "partial_io_trace_sum_read_bytes",
+    "progress_read_mb": null,
+    "cache_hit_pct": null,
+    "cache_hit_source": "no_progress_record",
+    "route_residency_hit_rows": 0,
+    "route_residency_rows": 258,
+    "route_residency_hit_pct": 0.0,
+    "route_row_count": 258,
+    "route_phase_counts": {"0": 258},
+    "io_row_count": 729,
+    "io_spec_row_count": 0,
+    "io_spec_counts": {"0": 729},
+    "io_request_bytes": 1826095104,
+    "io_latency_ns_sum": 18712701000
+  },
+  "loader": {
+    "metadata_loaded": true,
+    "context_constructed": true,
+    "warmup_finished": true,
+    "expert_streaming_enabled": true,
+    "resolved_context": 256,
+    "resolved_batch": 64,
+    "resolved_ubatch": 8,
+    "cpu_mapped_model_mib": 54676.27,
+    "issues": [
+      "Flash Attention was not supported and was disabled.",
+      "Requested context 64 resolved internally to n_ctx=256.",
+      "No fatal loader issue; external wall-time termination occurred before the first progress record."
+    ]
+  },
+  "artifacts": {
+    "stdout": {"path": "results/authoritative_target_run_stdout.txt", "exists": true, "bytes": 0},
+    "stderr": {"path": "results/authoritative_target_run_stderr.txt", "exists": true, "bytes": 214474},
+    "metrics": {"path": "results/authoritative_target_run_metrics.csv", "exists": true, "bytes": 0, "data_rows": 0},
+    "route_trace": {"path": "results/authoritative_target_run_route.csv", "exists": true, "bytes": 11952, "parsed_rows": 258},
+    "io_trace": {"path": "results/authoritative_target_run_io.csv", "exists": true, "bytes": 40254, "parsed_rows": 729},
+    "events": {"path": "results/authoritative_target_run_events.jsonl", "exists": true, "bytes": 0, "records": 0}
+  },
+  "validation": {
+    "model_size_checked": true,
+    "engine_version_checked": true,
+    "child_process_absent_after_termination": true,
+    "route_csv_parsed": true,
+    "io_csv_parsed": true,
+    "metrics_empty_as_expected": true,
+    "events_empty_as_expected": true,
+    "throughput_claim": false
+  }
+}

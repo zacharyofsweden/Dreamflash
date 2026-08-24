@@ -66,11 +66,16 @@ Selected SSD measurement: **0.135329 GB/s** random-cold 8 MiB reads; warm compar
 
 ## Evidence limits
 
-- The available GGUF capture is marked blocked_incomplete_gguf in the trace manifest.
+- The C: repository GGUF copy is incomplete and rejected by the loader; the complete
+  exact-size D: copy loads successfully. The one-token D: probe measured 0.018 tok/s
+  with 55.111 s/token, so it is execution evidence only and not a stability gate.
 - Replay windows are deterministic workload-conditioned model output, not live token timings.
 - External event mode validates token timestamps but cannot independently authenticate the producer.
 - The pass-level transfer ledger proves modelled unique-key accounting; a PCIe/NVMe bus trace is still required for physical device proof.
 - The SSD random-cold bandwidth is measured; PCIe and VRAM bandwidth values in the roofline are explicit assumptions.
+- The Windows physical sampler captured loader-stage process/disk/VRAM counters for the
+  exact model, but its bounded window ended before the successful token completed. GPU
+  utilization, PCIe H2D, and cache counters remain unavailable.
 
 ## Reproduction
 

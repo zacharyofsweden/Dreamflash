@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "run_date": "2026-08-24",
+  "verdict": "real_exact_model_one_token_target_only_probe",
+  "evidence_kind": "external_target_only_progress",
+  "model": {
+    "path": "D:\\repos\\Dreamflash\\models\\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+    "size_bytes": 57337555712,
+    "size_matches_requested": true,
+    "architecture": "deepseek4",
+    "layer_count": 43,
+    "expert_count": 160,
+    "expert_used_count": 6
+  },
+  "engine": {
+    "binary": "C:\\Users\\zacha\\BigMoeOnEdge\\build-hip\\bin\\bmoe-cli.exe",
+    "version": "0.19.0",
+    "device_detected": "AMD Radeon RX 7700 XT",
+    "layers_offloaded_reported": "0/44",
+    "streamed_experts_device": "CPU"
+  },
+  "command": {
+    "workload": "chat",
+    "requested_tokens": 1,
+    "context": 64,
+    "ubatch": 8,
+    "threads": 2,
+    "io_threads": 4,
+    "cache_mb": 1500,
+    "moe_stream": true,
+    "speculation": "off",
+    "lossy_shortcuts": false
+  },
+  "generation": {
+    "emitted_tokens": 1,
+    "progress_wall_ms": 54978.5,
+    "summary_seconds_per_token": 55.111,
+    "effective_tok_s": 0.018,
+    "raw_tok_s": 0.018,
+    "generated_text": "Rem"
+  },
+  "engine_metrics": {
+    "model_load_s": 163.420,
+    "prefill_tokens": 17,
+    "prefill_s": 257.502,
+    "time_to_first_token_s": 420.922,
+    "read_mib": 1352.29,
+    "cache_hit_pct": 4.4,
+    "compute_s_per_token": 41.129,
+    "cache_management_s_per_token": 0.044,
+    "flash_io_s_per_token": 13.939,
+    "cache_evictions": 2382,
+    "cache_rereads": 698
+  },
+  "physical_telemetry": {
+    "artifact": "results/authoritative_decode_live_telemetry.json",
+    "samples": 180,
+    "sample_interval_s": 1.0,
+    "coverage": "first 180 seconds only; ended before token completion",
+    "accepted_token_counter": "unavailable",
+    "gpu_utilization": "unavailable",
+    "pcie_h2d": "unavailable",
+    "cache_counters": "unavailable",
+    "complete_decode_capture": false
+  },
+  "claim_policy": {
+    "hardware_30_gate_passed": false,
+    "hardware_40_gate_passed": false,
+    "fifty_or_sixty_gate_passed": false,
+    "stable_throughput_claim_allowed": false
+  }
+}

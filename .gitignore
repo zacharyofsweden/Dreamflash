@@ -4,6 +4,9 @@ results/**/*.gguf
 results/real_runs/
 results/engine_repro_*_stderr.txt
 results/engine_repro_bmoe_target_stdout.txt
+results/authoritative_target_run_stderr.txt
+results/authoritative_target_run_stdout.txt
+results/authoritative_target_run_metrics.csv
 gguf/
 models/
 .venv/

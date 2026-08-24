@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$EnginePath = "",
-    [string]$ModelPath = "C:\Users\zacha\repos\Dreamflash\models\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+    [string]$ModelPath = "",
     [ValidateSet("chat", "prose", "code", "math", "json", "tool_call", "long_context", "random_topic")]
     [string]$Workload = "chat",
     [int]$Tokens = 512,
@@ -9,6 +9,11 @@ param(
     [int]$Threads = 8,
     [int]$CacheMb = 1500,
     [int]$Ubatch = 128,
+    [ValidateRange(1, 8)]
+    [int]$IoThreads = 4,
+    [int]$GpuLayers = 0,
+    [ValidateSet("mmap", "warm", "anon")]
+    [string]$DenseWeights = "anon",
     [string]$OutputDirectory = "results\real_runs",
     [switch]$Diagnostics
 )
@@ -29,11 +34,21 @@ if ([string]::IsNullOrWhiteSpace($EnginePath)) {
 if (-not (Test-Path -LiteralPath $EnginePath -PathType Leaf)) {
     throw "Engine not found: $EnginePath"
 }
+if ([string]::IsNullOrWhiteSpace($ModelPath)) {
+    $modelCandidates = @(
+        "D:\repos\Dreamflash\models\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+        "C:\Users\zacha\repos\Dreamflash\models\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf"
+    )
+    $ModelPath = $modelCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if ([string]::IsNullOrWhiteSpace($ModelPath)) {
+        throw "The authoritative REAP GGUF was not found. Pass -ModelPath explicitly."
+    }
+}
 if (-not (Test-Path -LiteralPath $ModelPath -PathType Leaf)) {
     throw "Model not found: $ModelPath"
 }
-if ($Tokens -lt 1 -or $Context -lt 1 -or $Threads -lt 1 -or $CacheMb -lt 0) {
-    throw "Tokens, Context, Threads, and CacheMb must be positive where applicable."
+if ($Tokens -lt 1 -or $Context -lt 1 -or $Threads -lt 1 -or $CacheMb -lt 0 -or $GpuLayers -lt 0) {
+    throw "Tokens, Context, Threads, and GpuLayers must be positive where applicable; CacheMb may be zero."
 }
 $effectiveUbatch = [Math]::Min($Ubatch, $Context)
 
@@ -70,12 +85,17 @@ $engineArgs = @(
     "--ubatch", $effectiveUbatch,
     "--moe-stream",
     "--cache-mb", $CacheMb,
+    "--io-threads", $IoThreads,
+    "--dense-weights", $DenseWeights,
     "--no-think",
     "--temp", "0",
     "--seed", "1",
     "--progress",
     "--csv", $csvPath
 )
+if ($GpuLayers -gt 0) {
+    $engineArgs += @("--n-gpu-layers", $GpuLayers)
+}
 if ($Diagnostics) {
     $engineArgs += @("--io-trace", $ioTracePath)
 }
