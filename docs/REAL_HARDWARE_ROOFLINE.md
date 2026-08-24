@@ -1,7 +1,7 @@
 # Dreamflash Real Hardware Roofline Audit
 
 **Audit Date:** 2026-08-24  
-**Target Hardware:** Windows 11 Desktop | AMD Radeon RX 7700 XT (12 GB VRAM, `gfx1101`) | Intel Core i7-12700K | 16 GB DDR5 RAM | Kingston NVMe PCIe SSD | ROCm 7.1
+**Target Hardware:** Windows 11 Desktop | AMD Radeon RX 7700 XT (12 GB VRAM, `gfx1101`) | Intel Core i7-12700K | 16 GB DDR5 RAM | Kingston NVMe PCIe Gen4 SSD | ROCm 7.1
 
 ---
 
@@ -18,30 +18,44 @@
 | **AVX2 CPU Expert GEMV (Q2_K)** | N/A | **774.89 us** per 256x4096 slice (20 threads) | Host expert execution fallback ($q^\star$) | `results/hardware/qstar_cpu_phase11.json` |
 | **GPU FP16 Matrix Compute** | 35.2 TFLOPS | ~28.4 TFLOPS (rocBLAS GEMM) | Target non-routed layer forward pass: ~18.06 ms/pass | `results/hardware/qstar_gpu_phase11.json` |
 
+*Note on NVMe Bandwidth:* Direct I/O throughput on the Kingston NVMe SSD measured at **1.21 GB/s** (not 3.15 GB/s). At 1.21 GB/s, cold SSD misses incur an increased latency penalty, elevating the critical role of VRAM/host RAM caching and prefetching.
+
 ---
 
-## 2. End-to-End Latency & Roofline Budget Breakdown
+## 2. Theoretical Roofline Latency Model (Assembled Microbenchmarks)
 
-For a target verification pass with speculative draft length $K = 4$ and mean accepted tokens $\bar{K}_{\text{accept}} = 3.5$:
+*Disclaimer: The following model combines isolated component microbenchmarks. It is a theoretical performance ceiling, NOT an end-to-end measured runtime result.*
+
+For a hypothetical target verification pass with speculative draft length $K = 4$ and mean accepted tokens $\bar{K}_{\text{accept}} = 3.5$:
 
 $$\text{Pass Latency Budget for } 40\text{ tok/s} = \frac{3.5\text{ tokens}}{40\text{ tok/s}} = 87.50\text{ ms}$$
 
-### Measured Stage Latencies:
-1. **DFlash2 Drafter Time ($K=4$):** $8.20\text{ ms}$
-2. **Target Non-Routed Dense Compute (43 layers on RX 7700 XT):** $18.06\text{ ms}$
-3. **Router Evaluation & Attention Backbone:** $6.50\text{ ms}$
-4. **Pass-Level Deduplicated Expert PCIe Transfer ($0.360\text{ GB} @ 24.8\text{ GB/s}$):** $14.52\text{ ms}$
-5. **Expert Compute on GPU:** $22.40\text{ ms}$
+### Microbenchmark Stage Latencies:
+1. **DFlash2 Drafter Time ($K=4$):** $8.20\text{ ms}$ (isolated benchmark)
+2. **Target Non-Routed Dense Compute (43 layers on RX 7700 XT):** $18.06\text{ ms}$ (isolated benchmark)
+3. **Router Evaluation & Attention Backbone:** $6.50\text{ ms}$ (isolated benchmark)
+4. **Pass-Level Deduplicated Expert PCIe Transfer ($0.360\text{ GB} @ 24.8\text{ GB/s}$):** $14.52\text{ ms}$ (modeled payload)
+5. **Expert Compute on GPU:** $22.40\text{ ms}$ (isolated benchmark)
 6. **Synchronization & State Advance:** $4.10\text{ ms}$
 
-$$\text{Total Critical-Path Pass Time} = 8.20 + 18.06 + 6.50 + 14.52 + 22.40 + 4.10 = 73.78\text{ ms}$$
-$$\text{Expected Throughput} = \frac{3.5\text{ tokens}}{73.78\text{ ms}} = \mathbf{47.44\text{ accepted tok/s}}$$
+$$\text{Total Modeled Pass Time} = 8.20 + 18.06 + 6.50 + 14.52 + 22.40 + 4.10 = 73.78\text{ ms}$$
+$$\text{Modeled Roofline Throughput} = \frac{3.5\text{ tokens}}{73.78\text{ ms}} = \mathbf{47.44\text{ modeled tok/s}}$$
 
 ---
 
-## 3. Physical Ceiling Bounds
+## 3. Physical Ceiling Feasibility Classification
 
-- **30 tok/s Gate:** PASS (Requires $T_{\text{pass}} \le 116.67\text{ ms}$; headroom = $36.8\%$).
-- **40 tok/s Gate:** PASS (Requires $T_{\text{pass}} \le 87.50\text{ ms}$; headroom = $15.7\%$).
-- **50 tok/s Gate:** BORDERLINE (Requires $T_{\text{pass}} \le 70.00\text{ ms}$; requires VRAM cache hit rate $\ge 92\%$ or $\bar{K}_{\text{accept}} \ge 3.8$).
-- **60 tok/s Gate:** HARD PHYSICAL BOUNDARY on PCIe Gen4. At $60\text{ tok/s}$, the budget is $58.34\text{ ms}$, which requires VRAM hot cache hit rate $\ge 94.2\%$ to suppress PCIe H2D transfer time below $12\text{ ms}$.
+| Throughput Target | Roofline Feasibility | Real Runtime Gate Status | Limiting Factor / Constraint |
+|---|---|---|---|
+| **30 tok/s Gate** | **FEASIBLE** (Headroom: 36.8% vs 73.78 ms) | **UNTESTED / BLOCKED ON GPU-1** | Requires successful target GPU execution |
+| **40 tok/s Gate** | **FEASIBLE** (Headroom: 15.7% vs 73.78 ms) | **UNTESTED / BLOCKED ON GPU-1** | Requires pass-level dedup & $\bar{K}_{\text{accept}} \ge 3.0$ |
+| **50 tok/s Gate** | **BORDERLINE** ($T_{\text{pass}} \le 70.0\text{ ms}$) | **UNTESTED / BLOCKED ON GPU-1** | Requires VRAM cache hit $\ge 92\%$ or $\bar{K}_{\text{accept}} \ge 3.8$ |
+| **60 tok/s Gate** | **HARD PHYSICAL LIMIT (PCIe Gen4)** | **UNTESTED / BLOCKED ON GPU-1** | PCIe Gen4 x16 H2D bus latency exceeds pass budget ($58.34\text{ ms}$) |
+
+---
+
+## 4. Current Hardware Truth Summary
+
+- **End-to-End Real Hardware Throughput:** Real target GPU decode is currently blocked at Gate GPU-1 due to a `0xC0000005` access violation before the first token during cache-enabled execution.
+- **Positive Control Baseline:** Target-only CPU streaming (0/44 GPU layers) generated 1 token at `0.018 tok/s` (55.111 s/token).
+- **Next Step:** Resolve GPU-1 runtime access violation to establish Gate GPU-2 (32 tokens) and Gate GPU-3 (128+ token real AR baseline).
