@@ -8,6 +8,7 @@ ROCM_PATH ?= /opt/rocm
 HIPCC     ?= $(ROCM_PATH)/bin/hipcc
 PYTHON    ?= python3
 CC        ?= cc
+CXX       ?= c++
 BUILD_DIR ?= build
 
 # Hardware target axes
@@ -25,7 +26,7 @@ endif
 # The C engine is plain C11 and builds without ROCm.
 CFLAGS ?= -O2 -std=c11 -Wall -Wextra -Iinclude
 
-.PHONY: all test test-roofline test-trace test-spec test-config test-c \
+.PHONY: all test test-roofline test-trace test-spec test-config test-c test-ftw1 test-cpu benchmark-cpu \
         check-env rocm-discrete strix-halo clean
 
 all: test
@@ -37,7 +38,7 @@ check-env:
 	@echo "MEMORY MODE : $(MEMORY_MODE)"
 	@echo "PYTHON      : $(PYTHON)"
 
-test: test-roofline test-trace test-spec test-config test-c
+test: test-roofline test-trace test-spec test-config test-c test-ftw1 test-cpu
 
 test-roofline:
 	$(PYTHON) tests/test_roofline.py
@@ -56,10 +57,30 @@ test-config:
 test-c: $(BUILD_DIR)/test_expert_io
 	./$(BUILD_DIR)/test_expert_io
 
+test-ftw1: $(BUILD_DIR)/test_ftw1
+	./$(BUILD_DIR)/test_ftw1
+
+test-cpu: $(BUILD_DIR)/test_cpu_kernels
+	./$(BUILD_DIR)/test_cpu_kernels
+
+benchmark-cpu: $(BUILD_DIR)/benchmark_cpu_kernels
+
 $(BUILD_DIR)/test_expert_io: tests/test_expert_io.c src/expert_io.c src/memory_manager.c \
                              include/expert_io.h include/memory_manager.h
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) tests/test_expert_io.c src/expert_io.c src/memory_manager.c -o $@
+
+$(BUILD_DIR)/test_ftw1: tests/test_ftw1.c src/ftw1.c src/expert_io.c include/ftw1.h include/expert_io.h
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) tests/test_ftw1.c src/ftw1.c src/expert_io.c -o $@
+
+$(BUILD_DIR)/test_cpu_kernels: tests/test_cpu_kernels.cpp src/cpu_kernels.cpp src/cpu_iq_tables.inc include/cpu_kernels.h
+	@mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -pthread tests/test_cpu_kernels.cpp src/cpu_kernels.cpp -o $@
+
+$(BUILD_DIR)/benchmark_cpu_kernels: tools/benchmark_cpu_kernels.cpp src/cpu_kernels.cpp src/cpu_iq_tables.inc include/cpu_kernels.h
+	@mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -pthread tools/benchmark_cpu_kernels.cpp src/cpu_kernels.cpp -o $@
 
 rocm-discrete:
 	@echo "Building Dreamflash ROCm discrete target for $(ARCH)..."

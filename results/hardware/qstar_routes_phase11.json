@@ -1,0 +1,101 @@
+{
+  "machine": "i7-12700K / RX 7700 XT / ROCm 7.1 / NVMe",
+  "quant": "Q4_K_M",
+  "shape": "256x4096",
+  "weight_bytes": 589824,
+  "cpu_direct": {
+    "type": "Q4_K_M",
+    "isa": "avx2",
+    "rows": 256,
+    "cols": 4096,
+    "threads": 20,
+    "iterations": 100,
+    "weight_bytes": 589824,
+    "gemv_us": 798.857,
+    "io_included": false,
+    "output_checksum": 4096
+  },
+  "cpu_ssd": {
+    "type": "Q4_K_M",
+    "isa": "avx2",
+    "rows": 256,
+    "cols": 4096,
+    "threads": 20,
+    "iterations": 100,
+    "weight_bytes": 589824,
+    "gemv_us": 1356.496,
+    "io_included": true,
+    "output_checksum": 926044736
+  },
+  "gpu": {
+    "bytes": 589824,
+    "iterations": 200,
+    "input_file": "C:/Users/zacha/dreamflash/models/DeepSeek-V4-Flash-80G-imatrix-0731.gguf",
+    "h2d_only_us": {
+      "mean": 63.7655,
+      "p50": 61.7,
+      "p95": 65.6,
+      "p99": 120.5
+    },
+    "gpu_resident_us": {
+      "mean": 33.1935,
+      "p50": 32.0,
+      "p95": 35.2,
+      "p99": 59.5
+    },
+    "h2d_plus_launch_us": {
+      "mean": 102.284,
+      "p50": 94.3,
+      "p95": 134.8,
+      "p99": 246.3
+    },
+    "ssd_only_us": {
+      "mean": 460.051,
+      "p50": 454.4,
+      "p95": 487.1,
+      "p99": 548.2
+    },
+    "ssd_plus_h2d_plus_launch_us": {
+      "mean": 796.733,
+      "p50": 784.2,
+      "p95": 874.7,
+      "p99": 1012.9
+    },
+    "checksum": 485
+  },
+  "observed_routes_us": {
+    "gpu_resident": 33.1935,
+    "ram_to_gpu": 102.284,
+    "ram_to_cpu": 798.857,
+    "ssd_to_gpu": 796.733,
+    "ssd_to_cpu": 1356.496
+  },
+  "model_default_us": {
+    "gpu_resident": 50.849999999999994,
+    "ram_to_gpu": 69.576,
+    "ram_to_cpu": 134.4,
+    "ssd_to_gpu": 253.896,
+    "ssd_to_cpu": 304.32
+  },
+  "actual_to_model_ratio": {
+    "gpu_resident": 0.6527728613569322,
+    "ram_to_gpu": 1.470104633781764,
+    "ram_to_cpu": 5.9438764880952375,
+    "ssd_to_gpu": 3.138028956738192,
+    "ssd_to_cpu": 4.457465825446898
+  },
+  "model_calibrated_serial_us": {
+    "gpu_resident": 33.1935,
+    "ram_to_gpu": 96.959,
+    "ram_to_cpu": 798.857,
+    "ssd_to_gpu": 557.01,
+    "ssd_to_cpu": 1258.908
+  },
+  "actual_to_calibrated_ratio": {
+    "gpu_resident": 1.0,
+    "ram_to_gpu": 1.054920120875834,
+    "ram_to_cpu": 1.0,
+    "ssd_to_gpu": 1.430374679090142,
+    "ssd_to_cpu": 1.077517975896571
+  }
+}

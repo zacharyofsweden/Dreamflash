@@ -1,0 +1,62 @@
+[
+  {
+    "type": "IQ2_XXS",
+    "isa": "avx2",
+    "rows": 256,
+    "cols": 4096,
+    "threads": 20,
+    "iterations": 30,
+    "weight_bytes": 270336,
+    "gemv_us": 867.583333,
+    "io_included": false,
+    "output_checksum": 4096
+  },
+  {
+    "type": "Q2_K",
+    "isa": "avx2",
+    "rows": 256,
+    "cols": 4096,
+    "threads": 20,
+    "iterations": 30,
+    "weight_bytes": 344064,
+    "gemv_us": 774.89,
+    "io_included": false,
+    "output_checksum": 1024
+  },
+  {
+    "type": "IQ3_XXS",
+    "isa": "avx2",
+    "rows": 256,
+    "cols": 4096,
+    "threads": 20,
+    "iterations": 30,
+    "weight_bytes": 401408,
+    "gemv_us": 820.793333,
+    "io_included": false,
+    "output_checksum": 4096
+  },
+  {
+    "type": "Q4_K_M",
+    "isa": "avx2",
+    "rows": 256,
+    "cols": 4096,
+    "threads": 20,
+    "iterations": 30,
+    "weight_bytes": 589824,
+    "gemv_us": 848.42,
+    "io_included": false,
+    "output_checksum": 4096
+  },
+  {
+    "type": "Q8_0",
+    "isa": "avx2",
+    "rows": 256,
+    "cols": 4096,
+    "threads": 20,
+    "iterations": 30,
+    "weight_bytes": 1114112,
+    "gemv_us": 1858.636667,
+    "io_included": false,
+    "output_checksum": 4096
+  }
+]

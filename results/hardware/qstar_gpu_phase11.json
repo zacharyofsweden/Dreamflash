@@ -1,0 +1,137 @@
+[
+  {
+    "bytes": 270336,
+    "iterations": 200,
+    "input_file": "",
+    "h2d_only_us": {
+      "mean": 57.1905,
+      "p50": 53.4,
+      "p95": 69.5,
+      "p99": 116.1
+    },
+    "gpu_resident_us": {
+      "mean": 38.8925,
+      "p50": 33.9,
+      "p95": 69.5,
+      "p99": 91.4
+    },
+    "h2d_plus_launch_us": {
+      "mean": 110.679,
+      "p50": 101.9,
+      "p95": 163.6,
+      "p99": 181.8
+    },
+    "ssd_only_us": null,
+    "ssd_plus_h2d_plus_launch_us": null,
+    "checksum": 5,
+    "type": "IQ2_XXS"
+  },
+  {
+    "bytes": 344064,
+    "iterations": 200,
+    "input_file": "",
+    "h2d_only_us": {
+      "mean": 56.537,
+      "p50": 54.5,
+      "p95": 55.7,
+      "p99": 112.8
+    },
+    "gpu_resident_us": {
+      "mean": 33.725,
+      "p50": 33.2,
+      "p95": 36.2,
+      "p99": 42.8
+    },
+    "h2d_plus_launch_us": {
+      "mean": 93.137,
+      "p50": 87.8,
+      "p95": 110.8,
+      "p99": 172.1
+    },
+    "ssd_only_us": null,
+    "ssd_plus_h2d_plus_launch_us": null,
+    "checksum": 6,
+    "type": "Q2_K"
+  },
+  {
+    "bytes": 401408,
+    "iterations": 200,
+    "input_file": "",
+    "h2d_only_us": {
+      "mean": 58.967,
+      "p50": 56.1,
+      "p95": 66.6,
+      "p99": 113.7
+    },
+    "gpu_resident_us": {
+      "mean": 32.488,
+      "p50": 32.4,
+      "p95": 33.2,
+      "p99": 35.8
+    },
+    "h2d_plus_launch_us": {
+      "mean": 97.2945,
+      "p50": 90.6,
+      "p95": 119.6,
+      "p99": 225.6
+    },
+    "ssd_only_us": null,
+    "ssd_plus_h2d_plus_launch_us": null,
+    "checksum": 7,
+    "type": "IQ3_XXS"
+  },
+  {
+    "bytes": 589824,
+    "iterations": 200,
+    "input_file": "",
+    "h2d_only_us": {
+      "mean": 63.46,
+      "p50": 62.5,
+      "p95": 63.3,
+      "p99": 84.1
+    },
+    "gpu_resident_us": {
+      "mean": 35.3985,
+      "p50": 33.1,
+      "p95": 39.6,
+      "p99": 77.4
+    },
+    "h2d_plus_launch_us": {
+      "mean": 103.891,
+      "p50": 97.9,
+      "p95": 135.9,
+      "p99": 169.1
+    },
+    "ssd_only_us": null,
+    "ssd_plus_h2d_plus_launch_us": null,
+    "checksum": 9,
+    "type": "Q4_K_M"
+  },
+  {
+    "bytes": 1114112,
+    "iterations": 200,
+    "input_file": "",
+    "h2d_only_us": {
+      "mean": 97.484,
+      "p50": 91.6,
+      "p95": 150.7,
+      "p99": 222.8
+    },
+    "gpu_resident_us": {
+      "mean": 35.882,
+      "p50": 35.5,
+      "p95": 36.3,
+      "p99": 40.4
+    },
+    "h2d_plus_launch_us": {
+      "mean": 124.714,
+      "p50": 118.6,
+      "p95": 149.4,
+      "p99": 203.7
+    },
+    "ssd_only_us": null,
+    "ssd_plus_h2d_plus_launch_us": null,
+    "checksum": 17,
+    "type": "Q8_0"
+  }
+]

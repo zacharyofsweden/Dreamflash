@@ -33,6 +33,8 @@ CANDIDATE_LIBS = [
     ("hip", "libamdhip64.so.6"),
     ("hip", "libamdhip64.so.5"),
     ("hip", "amdhip64.dll"),
+    ("hip", "amdhip64_7.dll"),
+    ("hip", "amdhip64_6.dll"),
     ("cuda", "libcudart.so"),
     ("cuda", "libcudart.so.12"),
     ("cuda", "libcudart.so.11.0"),
@@ -55,9 +57,15 @@ class GpuRuntime:
         self._sync = getattr(lib, f"{p}DeviceSynchronize")
         self._get_count = getattr(lib, f"{p}GetDeviceCount")
 
-        for fn in (self._malloc, self._host_alloc):
-            fn.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_size_t]
-            fn.restype = ctypes.c_int
+        self._malloc.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_size_t]
+        self._malloc.restype = ctypes.c_int
+        if kind == "hip":
+            self._host_alloc.argtypes = [
+                ctypes.POINTER(ctypes.c_void_p), ctypes.c_size_t, ctypes.c_uint
+            ]
+        else:
+            self._host_alloc.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_size_t]
+        self._host_alloc.restype = ctypes.c_int
         for fn in (self._free, self._host_free):
             fn.argtypes = [ctypes.c_void_p]
             fn.restype = ctypes.c_int
@@ -86,7 +94,10 @@ class GpuRuntime:
 
     def malloc_host_pinned(self, nbytes: int) -> ctypes.c_void_p:
         ptr = ctypes.c_void_p()
-        self._check(self._host_alloc(ctypes.byref(ptr), nbytes), "pinned host alloc")
+        rc = self._host_alloc(ctypes.byref(ptr), nbytes, 0) if self.kind == "hip" else self._host_alloc(
+            ctypes.byref(ptr), nbytes
+        )
+        self._check(rc, "pinned host alloc")
         return ptr
 
     def free_device(self, ptr: ctypes.c_void_p) -> None:

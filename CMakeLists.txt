@@ -30,3 +30,17 @@ enable_testing()
 add_executable(test_expert_io tests/test_expert_io.c)
 target_link_libraries(test_expert_io PRIVATE dreamflash_core)
 add_test(NAME expert_io COMMAND test_expert_io)
+
+add_executable(test_ftw1 tests/test_ftw1.c)
+target_link_libraries(test_ftw1 PRIVATE dreamflash_core)
+add_test(NAME ftw1 COMMAND test_ftw1)
+
+add_executable(test_cpu_kernels tests/test_cpu_kernels.cpp)
+target_link_libraries(test_cpu_kernels PRIVATE dreamflash_core Threads::Threads)
+add_test(NAME cpu_kernels COMMAND test_cpu_kernels)
+
+add_executable(benchmark_cpu_kernels tools/benchmark_cpu_kernels.cpp)
+target_link_libraries(benchmark_cpu_kernels PRIVATE dreamflash_core Threads::Threads)
+
+add_executable(benchmark_ftw1_qd tools/benchmark_ftw1_qd.cpp)
+target_link_libraries(benchmark_ftw1_qd PRIVATE Threads::Threads)

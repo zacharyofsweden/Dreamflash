@@ -1,0 +1,149 @@
+{
+  "runtime": "hip",
+  "results": [
+    {
+      "buffer_size_mb": 1,
+      "direction": "h2d",
+      "memory": "pinned",
+      "iterations": 20,
+      "bytes_transferred": 20971520,
+      "elapsed_seconds": 0.0021912000083830208,
+      "gbps": 9.570792223333266
+    },
+    {
+      "buffer_size_mb": 4,
+      "direction": "h2d",
+      "memory": "pinned",
+      "iterations": 20,
+      "bytes_transferred": 83886080,
+      "elapsed_seconds": 0.004322900000261143,
+      "gbps": 19.40504753636043
+    },
+    {
+      "buffer_size_mb": 16,
+      "direction": "h2d",
+      "memory": "pinned",
+      "iterations": 20,
+      "bytes_transferred": 335544320,
+      "elapsed_seconds": 0.013809000025503337,
+      "gbps": 24.298958605278834
+    },
+    {
+      "buffer_size_mb": 64,
+      "direction": "h2d",
+      "memory": "pinned",
+      "iterations": 20,
+      "bytes_transferred": 1342177280,
+      "elapsed_seconds": 0.05209070001728833,
+      "gbps": 25.76615940186149
+    },
+    {
+      "buffer_size_mb": 1,
+      "direction": "d2h",
+      "memory": "pinned",
+      "iterations": 20,
+      "bytes_transferred": 20971520,
+      "elapsed_seconds": 0.002157400012947619,
+      "gbps": 9.7207378669415
+    },
+    {
+      "buffer_size_mb": 4,
+      "direction": "d2h",
+      "memory": "pinned",
+      "iterations": 20,
+      "bytes_transferred": 83886080,
+      "elapsed_seconds": 0.003966999996919185,
+      "gbps": 21.145974304297162
+    },
+    {
+      "buffer_size_mb": 16,
+      "direction": "d2h",
+      "memory": "pinned",
+      "iterations": 20,
+      "bytes_transferred": 335544320,
+      "elapsed_seconds": 0.014191900001605973,
+      "gbps": 23.64336839760916
+    },
+    {
+      "buffer_size_mb": 64,
+      "direction": "d2h",
+      "memory": "pinned",
+      "iterations": 20,
+      "bytes_transferred": 1342177280,
+      "elapsed_seconds": 0.05061750000459142,
+      "gbps": 26.51607210704309
+    },
+    {
+      "buffer_size_mb": 1,
+      "direction": "h2d",
+      "memory": "pageable",
+      "iterations": 20,
+      "bytes_transferred": 20971520,
+      "elapsed_seconds": 0.003753800003323704,
+      "gbps": 5.58674409436606
+    },
+    {
+      "buffer_size_mb": 4,
+      "direction": "h2d",
+      "memory": "pageable",
+      "iterations": 20,
+      "bytes_transferred": 83886080,
+      "elapsed_seconds": 0.009828400012338534,
+      "gbps": 8.535069787014137
+    },
+    {
+      "buffer_size_mb": 16,
+      "direction": "h2d",
+      "memory": "pageable",
+      "iterations": 20,
+      "bytes_transferred": 335544320,
+      "elapsed_seconds": 0.037492800009204075,
+      "gbps": 8.949566847971544
+    },
+    {
+      "buffer_size_mb": 64,
+      "direction": "h2d",
+      "memory": "pageable",
+      "iterations": 20,
+      "bytes_transferred": 1342177280,
+      "elapsed_seconds": 0.1417778999893926,
+      "gbps": 9.466759488611537
+    },
+    {
+      "buffer_size_mb": 1,
+      "direction": "d2h",
+      "memory": "pageable",
+      "iterations": 20,
+      "bytes_transferred": 20971520,
+      "elapsed_seconds": 0.003072699997574091,
+      "gbps": 6.825111470874833
+    },
+    {
+      "buffer_size_mb": 4,
+      "direction": "d2h",
+      "memory": "pageable",
+      "iterations": 20,
+      "bytes_transferred": 83886080,
+      "elapsed_seconds": 0.008328700001584366,
+      "gbps": 10.071929590937646
+    },
+    {
+      "buffer_size_mb": 16,
+      "direction": "d2h",
+      "memory": "pageable",
+      "iterations": 20,
+      "bytes_transferred": 335544320,
+      "elapsed_seconds": 0.03579740002169274,
+      "gbps": 9.373427114725224
+    },
+    {
+      "buffer_size_mb": 64,
+      "direction": "d2h",
+      "memory": "pageable",
+      "iterations": 20,
+      "bytes_transferred": 1342177280,
+      "elapsed_seconds": 0.12163859998690896,
+      "gbps": 11.034139493092228
+    }
+  ]
+}
