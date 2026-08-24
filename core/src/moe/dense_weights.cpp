@@ -1,6 +1,7 @@
 #include "dense_weights.h"
 
 #include "ggml.h"
+#include "ggml-backend.h"
 
 #include <algorithm>
 #include <chrono>
@@ -9,6 +10,10 @@
 namespace bmoe {
 
 using clock_t_ = std::chrono::steady_clock;
+
+static inline bool dense_tensor_is_host(const ggml_tensor * t) {
+    return t && (!t->buffer || ggml_backend_buffer_is_host(t->buffer));
+}
 
 DenseWeights::~DenseWeights() {
     shutdown();
@@ -90,6 +95,7 @@ bool DenseWeights::read_anonymous(size_t align) {
     if (pinned) pinned_.reserve(tensors_.size());
     for (const DenseTensorRef & d : tensors_) {
         if (!d.tensor || d.size == 0) continue;
+        if (!dense_tensor_is_host(d.tensor)) continue;
         if (d.file_idx < 0 || d.file_idx >= (int) readers_.size()) {
             std::fprintf(stderr, "bmoe: dense tensor points at shard %d of %zu\n", d.file_idx, readers_.size());
             return false;
@@ -157,6 +163,7 @@ void DenseWeights::drop_mmap_copies(size_t page) {
     uint64_t dropped = 0;
     for (const DenseTensorRef & d : tensors_) {
         if (!d.tensor || d.size == 0) continue;
+        if (!dense_tensor_is_host(d.tensor)) continue;
         const char * a = addr_of(d.file_idx, d.file_off);
         if (!a) continue;
         // Align INWARD to whole pages (start up, end down), so a page shared with an adjacent tensor

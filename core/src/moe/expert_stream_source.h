@@ -184,7 +184,8 @@ private:
     void lru_push_front(int32_t id);
     void lru_push_back(int32_t id);
     size_t entry_bytes(int il) const;
-    void evict_tail();
+    void evict_from_resident_list(int32_t id);
+    bool evict_tail(bool protect_current_generation = true);
 
     // I/O trace buffer. Its own leaf mutex, never held across a read: the lanes append
     // concurrently, and the eval thread swaps the buffer out between decodes.

@@ -74,6 +74,7 @@ public:
     // against the gguf tensor set, which those do not belong to. Only .tensor is meaningful here.
     const std::unordered_map<std::string, ggml_tensor *> & captured_weights() const { return captured_weights_; }
 
+    void set_source(IExpertSource * source) { source_ = source; }
     void set_pre_stage(bool on) { pre_stage_enabled_ = on; }
     bool pre_stage_enabled() const { return pre_stage_enabled_; }
 

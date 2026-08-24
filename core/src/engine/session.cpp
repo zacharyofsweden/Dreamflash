@@ -503,13 +503,16 @@ std::unique_ptr<Session> Session::open(const SessionConfig & cfg,
     llama_context_params cparams = llama_context_default_params();
     cparams.n_ctx = cfg.n_ctx;
     cparams.n_batch = cfg.n_batch;
-    // The graph is reserved for the widest ubatch, so this is what sets the resident compute
-    // buffers — the memory this engine is always short of. 0 keeps the historical behaviour
-    // (one graph as wide as the batch); a smaller value chunks prefill to buy that memory back.
-    cparams.n_ubatch = cfg.n_ubatch > 0 ? (uint32_t) cfg.n_ubatch : (uint32_t) cfg.n_batch;
-    // The streamer needs the callback to see routing; the compute trace needs it to time nodes.
-    // Installing it for the trace alone is what lets a NON-streamed run be measured — the dense
-    // mmap baseline the streamed numbers are argued against.
+   // The graph is reserved for the widest ubatch, so this is what sets the resident compute
+   // buffers — the memory this engine is always short of. 0 keeps the historical behaviour
+   // (one graph as wide as the batch); a smaller value chunks prefill to buy that memory back.
+   cparams.n_ubatch = cfg.n_ubatch > 0 ? (uint32_t) cfg.n_ubatch : (uint32_t) cfg.n_batch;
+    if (cfg.moe.enabled && cfg.n_gpu_layers > 0) {
+       cparams.n_ubatch = std::min(cparams.n_ubatch, (uint32_t) 4);
+   }
+   // The streamer needs the callback to see routing; the compute trace needs it to time nodes.
+   // Installing it for the trace alone is what lets a NON-streamed run be measured — the dense
+   // mmap baseline the streamed numbers are argued against.
     if (cfg.moe.enabled || compute_trace) {
         cparams.cb_eval = &RouterHook::c_eval;
         cparams.cb_eval_user_data = im.hook.get();
@@ -1093,10 +1096,13 @@ RunResult Session::generate(const GenerateRequest & req,
     // head", which is the only thing that needs the second context and llama.cpp's `common`
     // speculative driver. Conflating them is what would make the n-gram source pay for a draft
     // context it never uses.
-    const bool spec_on = im.cfg.spec.enabled();
-    const bool mtp_on = im.mtp != nullptr;
-    for (int i = (int) n_common; i < n_prompt; i += im.cfg.n_batch) {
-        const int chunk = std::min(im.cfg.n_batch, n_prompt - i);
+   const bool spec_on = im.cfg.spec.enabled();
+   const bool mtp_on = im.mtp != nullptr;
+    const int prefill_chunk = (im.cfg.moe.enabled && im.cfg.n_gpu_layers > 0)
+       ? std::min(im.cfg.n_batch, (im.cfg.n_ubatch > 0 ? std::min(im.cfg.n_ubatch, 4) : 4))
+       : (im.cfg.n_ubatch > 0 ? std::min(im.cfg.n_batch, im.cfg.n_ubatch) : im.cfg.n_batch);
+   for (int i = (int) n_common; i < n_prompt; i += prefill_chunk) {
+        const int chunk = std::min(prefill_chunk, n_prompt - i);
         llama_batch pf;
         if (mtp_on) {
             // Positions are absolute here — the prompt token at index i sits at position i, reused

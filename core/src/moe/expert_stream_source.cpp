@@ -1,6 +1,7 @@
 #include "expert_stream_source.h"
 
 #include "ggml.h"
+#include "ggml-backend.h"
 #ifdef BMOE_HAVE_EXPERT_READY_HOOK
 #include "ggml-cpu.h" // ggml_cpu_set_expert_ready_hook (fork-only)
 #endif
@@ -96,7 +97,8 @@ bool ExpertStreamSource::init(const std::vector<std::string> & shard_paths,
         if (cfg.dense_weights == DenseWeightsMode::Anonymous || cfg.dense_weights == DenseWeightsMode::Pinned) {
             uint64_t dense_pending = 0;
             for (const DenseTensorRef & d : dense_tensors_)
-                if (d.tensor) dense_pending += d.size;
+                if (d.tensor && (!d.tensor->buffer || ggml_backend_buffer_is_host(d.tensor->buffer)))
+                    dense_pending += d.size;
             const uint64_t deduct = std::min(avail, dense_pending);
             if (deduct > 0) {
                 avail -= deduct;
@@ -665,8 +667,8 @@ void ExpertStreamSource::set_cache_budget(size_t bytes) {
     ++cache_resizes_;
     // No cstamp guard: with no decode in flight, nothing is staged for the current generation, so
     // every resident entry (coldest first) is a valid eviction target.
-    while (cresident_ > cache_max_ && ctail_ != -1)
-        evict_tail();
+    while (cresident_ > cache_max_ && evict_tail(false)) {
+    }
 }
 
 // ── LRU plumbing ────────────────────────────────────────────────────────────────────
@@ -723,30 +725,35 @@ void ExpertStreamSource::release_entry_pages(int32_t id) {
         if (a1 > a0) pio::vm_evict((void *) a0, (size_t) (a1 - a0));
     }
 }
-void ExpertStreamSource::evict_tail() {
-    int32_t target_id = ctail_;
-    if (!cfreq_.empty() && ctail_ != -1) {
-        int32_t curr = ctail_;
-        uint32_t min_f = cfreq_[curr];
-        int count = 0;
-        while (curr != -1 && count < 64) {
-            // Skip entries stamped in current token generation (cgen_) or protect low-frequency hubs
-            if (cstamp_[curr] != cgen_ && cfreq_[curr] < min_f) {
-                min_f = cfreq_[curr];
-                target_id = curr;
-            }
-            curr = cprev_[curr];
-            count++;
-        }
-    }
-    const int32_t id = target_id;
-    ++evictions_;
-    ever_evicted_[id] = 1; // the next read of this entry is the cache paying twice
-    release_entry_pages(id);
-    cvalid_[id] = 0;
-    cspec_[id] = 0;
+void ExpertStreamSource::evict_from_resident_list(int32_t id) {
     cresident_ -= entry_bytes(id / n_expert_);
     lru_unlink(id);
+}
+
+bool ExpertStreamSource::evict_tail(bool protect_current_generation) {
+    int32_t target_id = -1;
+    uint32_t min_f = 0;
+    std::lock_guard<std::mutex> lk(io_mtx_);
+    for (int32_t curr = ctail_; curr != -1;) {
+        if (curr < 0 || (size_t) curr >= cvalid_.size()) break;
+        const int32_t prev = (size_t) curr < cprev_.size() ? cprev_[curr] : -1;
+        if (cvalid_[curr] && (!protect_current_generation || cstamp_[curr] != cgen_) &&
+            ((size_t) curr >= spec_remaining_.size() || spec_remaining_[curr] == 0) &&
+            (target_id == -1 || cfreq_[curr] < min_f)) {
+            target_id = curr;
+            min_f = cfreq_[curr];
+        }
+        curr = prev;
+    }
+    if (target_id == -1) return false;
+    const int32_t id = target_id;
+    ++evictions_;
+    ever_evicted_[id] = 1;
+    release_entry_pages(id);
+    evict_from_resident_list(id);
+    cvalid_[id] = 0;
+    cspec_[id] = 0;
+    return true;
 }
 
 // ── route-trace support: describe what a routing costs, without changing it ─────────
@@ -933,6 +940,13 @@ bool ExpertStreamSource::touch_entry(int il, int e, bool & hit, bool promote, in
 // ── load: stage routed experts, read the batch, evict cold entries to budget ────────
 bool ExpertStreamSource::load_layer(int il, const int32_t * ids, int n_ids) {
     if (!active_ || il < 0 || il >= n_layer_ || !layers_[il].bound || !ids || n_ids <= 0) return false;
+    for (int i = 0; i < n_ids; ++i) {
+        if (ids[i] < 0 || ids[i] >= n_expert_) {
+            std::fprintf(stderr, "bmoe: invalid expert id %d at layer %d\n", ids[i], il);
+            fatal_.store(true, std::memory_order_release);
+            return false;
+        }
+    }
     if (overlap_) return load_layer_async(il, ids, n_ids);
     LayerExperts & L = layers_[il];
     cgen_++;
@@ -1060,8 +1074,8 @@ bool ExpertStreamSource::load_layer(int il, const int32_t * ids, int n_ids) {
 
     if (cache_max_) {
         const auto te0 = clock_t_::now();
-        while (cresident_ > cache_max_ && ctail_ != -1 && cstamp_[ctail_] != cgen_)
-            evict_tail();
+        while (cresident_ > cache_max_ && evict_tail(true)) {
+        }
         mgmt_ns_.fetch_add(
             (long long) std::chrono::duration_cast<std::chrono::nanoseconds>(clock_t_::now() - te0).count());
     }
@@ -1077,6 +1091,13 @@ bool ExpertStreamSource::load_layer(int il, const int32_t * ids, int n_ids) {
 // order it blocks on them, minimising stalls. Correctness does not depend on the order — the
 // readiness flags gate each expert regardless — only latency does.
 bool ExpertStreamSource::load_layer_async(int il, const int32_t * ids, int n_ids) {
+    for (int i = 0; i < n_ids; ++i) {
+        if (ids[i] < 0 || ids[i] >= n_expert_) {
+            std::fprintf(stderr, "bmoe: invalid expert id %d at layer %d\n", ids[i], il);
+            fatal_.store(true, std::memory_order_release);
+            return false;
+        }
+    }
     LayerExperts & L = layers_[il];
 
     // 1. Drain the previous batch fully before reusing jobs_/the flags. This is the eviction
@@ -1278,8 +1299,8 @@ bool ExpertStreamSource::load_layer_async(int il, const int32_t * ids, int n_ids
     //    guaranteed no stale in-flight jobs, and current-gen entries (cstamp_ == cgen_) — the
     //    ones just staged — are never chosen, so eviction only releases pages nobody is reading.
     if (cache_max_) {
-        while (cresident_ > cache_max_ && ctail_ != -1 && cstamp_[ctail_] != cgen_)
-            evict_tail();
+        while (cresident_ > cache_max_ && evict_tail(true)) {
+        }
     }
     mgmt_ns_.fetch_add((long long) std::chrono::duration_cast<std::chrono::nanoseconds>(clock_t_::now() - tm0).count());
     return true;

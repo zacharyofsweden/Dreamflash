@@ -91,6 +91,8 @@ public:
         // billed to neither io nor mgmt, so it sits in the compute residual. `adopt_wait` is the
         // route-ahead adoption: the load waiting for its own committed speculative reads to
         // complete before staging — inside the mgmt window, so this names its share of mgmt.
+        double drain_wait_seconds = 0.0;
+        double adopt_wait_seconds = 0.0;
         // ── Overlap & Critical Path Telemetry (Exact Union Accounting) ──
         double sum_io_request_service_ms = 0.0;   // Sum of service duration across all worker requests (may exceed wall)
         double io_active_union_wall_ms = 0.0;     // Wall-clock union of periods where >=1 I/O request was active (<= wall)

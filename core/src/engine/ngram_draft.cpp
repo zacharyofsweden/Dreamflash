@@ -49,13 +49,10 @@ int ngram_draft(const std::vector<int32_t> & ctx,
         if (j == 0) break;
     }
 
-    if (best_m < 1) return 0;
+    if (best_m < min_match) return 0;
 
-    // High-confidence match (m >= min_match): draft full n_max tokens.
-    // Low-confidence match (1 <= m < min_match): draft 2 tokens as a conservative bet.
     const size_t avail = end - best_j;
-    const size_t max_allowed = (best_m >= min_match) ? (size_t) n_max : std::min((size_t) 2, (size_t) n_max);
-    const size_t n = std::min(max_allowed, avail);
+    const size_t n = std::min((size_t) n_max, avail);
     out.reserve(n);
     for (size_t i = 0; i < n; ++i) {
         out.push_back(at(best_j + 1 + i));
