@@ -3,6 +3,10 @@
 # unavailable the tests are skipped rather than failing the build. One model per expert
 # layout the streamer supports: qwen3moe (split gate/up/down) and gemma4 (fused gate_up).
 
+if(WIN32)
+    set(CTEST_NATIVE_PATH "PATH=C:/Program Files/AMD/ROCm/7.1/bin;${CMAKE_RUNTIME_OUTPUT_DIRECTORY};$ENV{PATH}")
+endif()
+
 add_executable(bmoe_moe_gates moe_gates.cpp)
 target_link_libraries(bmoe_moe_gates PRIVATE bmoe_core)
 
@@ -14,6 +18,9 @@ target_include_directories(bmoe_chat_parse_test PRIVATE ${CMAKE_SOURCE_DIR}/core
 target_compile_definitions(bmoe_chat_parse_test PRIVATE
     BMOE_QWEN3_TEMPLATE_PATH="${CMAKE_SOURCE_DIR}/third_party/llama.cpp/models/templates/Qwen3.5-4B.jinja")
 add_test(NAME chat_parse COMMAND bmoe_chat_parse_test)
+if(WIN32)
+    set_tests_properties(chat_parse PROPERTIES ENVIRONMENT "${CTEST_NATIVE_PATH}")
+endif()
 
 # Thinking-control tests (issue #82). Drives bmoe::detail::probe_think_control and the prefill
 # against real vendored templates, so it needs no model and runs unconditionally.
@@ -29,23 +36,35 @@ target_compile_definitions(bmoe_think_control_test PRIVATE
     BMOE_TMPL_LFM25_INSTRUCT="${_tmpl_dir}/LFM2.5-Instruct.jinja"
     BMOE_TMPL_GEMMA4="${_tmpl_dir}/google-gemma-4-31B-it.jinja")
 add_test(NAME think_control COMMAND bmoe_think_control_test)
+if(WIN32)
+    set_tests_properties(think_control PROPERTIES ENVIRONMENT "${CTEST_NATIVE_PATH}")
+endif()
 
 # Three-tier expert source test.
 add_executable(bmoe_three_tier_test three_tier_test.cpp)
 target_link_libraries(bmoe_three_tier_test PRIVATE bmoe_core)
 add_test(NAME three_tier COMMAND bmoe_three_tier_test)
+if(WIN32)
+    set_tests_properties(three_tier PROPERTIES ENVIRONMENT "${CTEST_NATIVE_PATH}")
+endif()
 
 # validate() unit tests (issue #51 + the pre-existing rules). Pure config, no model — runs
 # unconditionally, and makes good on config.h's "unit-tested" claim.
 add_executable(bmoe_config_test config_test.cpp)
 target_link_libraries(bmoe_config_test PRIVATE bmoe_core)
 add_test(NAME config_validate COMMAND bmoe_config_test)
+if(WIN32)
+    set_tests_properties(config_validate PROPERTIES ENVIRONMENT "${CTEST_NATIVE_PATH}")
+endif()
 
 # The n-gram draft matcher. Pure policy over token ids (no llama.cpp, no model), so the drafting
 # decision is covered exhaustively here; what it costs is a bench question, not a test.
 add_executable(bmoe_ngram_test ngram_test.cpp)
 target_link_libraries(bmoe_ngram_test PRIVATE bmoe_core)
 add_test(NAME ngram_draft COMMAND bmoe_ngram_test)
+if(WIN32)
+    set_tests_properties(ngram_draft PROPERTIES ENVIRONMENT "${CTEST_NATIVE_PATH}")
+endif()
 
 find_program(PYTHON3 NAMES python3 python)
 
@@ -62,7 +81,11 @@ if(PYTHON3)
         set_tests_properties(moe_make_tiny_model_${spec} PROPERTIES FIXTURES_SETUP ${_fixture})
 
         add_test(NAME moe_gates_${spec} COMMAND bmoe_moe_gates ${_model})
-        set_tests_properties(moe_gates_${spec} PROPERTIES FIXTURES_REQUIRED ${_fixture})
+        if(WIN32)
+            set_tests_properties(moe_gates_${spec} PROPERTIES FIXTURES_REQUIRED ${_fixture} ENVIRONMENT "${CTEST_NATIVE_PATH}")
+        else()
+            set_tests_properties(moe_gates_${spec} PROPERTIES FIXTURES_REQUIRED ${_fixture})
+        endif()
     endforeach()
 
     # The same qwen3moe fixture, written as a 4-shard split gguf (metadata-only first shard —
@@ -79,7 +102,11 @@ if(PYTHON3)
 
     add_test(NAME moe_gates_split
              COMMAND bmoe_moe_gates "${CMAKE_CURRENT_BINARY_DIR}/tiny-moe-split-00001-of-00004.gguf")
-    set_tests_properties(moe_gates_split PROPERTIES FIXTURES_REQUIRED TINY_MOE_MODEL_split)
+    if(WIN32)
+        set_tests_properties(moe_gates_split PROPERTIES FIXTURES_REQUIRED TINY_MOE_MODEL_split ENVIRONMENT "${CTEST_NATIVE_PATH}")
+    else()
+        set_tests_properties(moe_gates_split PROPERTIES FIXTURES_REQUIRED TINY_MOE_MODEL_split)
+    endif()
 else()
     message(WARNING "python3 not found: MoE gates will not run (models cannot be generated)")
 endif()

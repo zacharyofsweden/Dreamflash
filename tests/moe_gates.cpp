@@ -206,26 +206,32 @@ int main(int argc, char ** argv) {
     dense_od_buf.moe.o_direct = false;
 
     std::string s_res, s_s0, s_sc, s_all, s_dod, s_dodb, err;
+    std::fprintf(stderr, "[GATE DEBUG] Running resident...\n");
     if (!gen(resident, s_res, err)) {
         std::fprintf(stderr, "resident run failed: %s\n", err.c_str());
         return 2;
     }
+    std::fprintf(stderr, "[GATE DEBUG] Running stream0...\n");
     if (!gen(stream0, s_s0, err)) {
         std::fprintf(stderr, "stream0 run failed: %s\n", err.c_str());
         return 2;
     }
+    std::fprintf(stderr, "[GATE DEBUG] Running streamc...\n");
     if (!gen(streamc, s_sc, err)) {
         std::fprintf(stderr, "streamc run failed: %s\n", err.c_str());
         return 2;
     }
+    std::fprintf(stderr, "[GATE DEBUG] Running streamall...\n");
     if (!gen(streamall, s_all, err)) {
         std::fprintf(stderr, "load-all run failed: %s\n", err.c_str());
         return 2;
     }
+    std::fprintf(stderr, "[GATE DEBUG] Running dense_od...\n");
     if (!gen(dense_od, s_dod, err)) {
         std::fprintf(stderr, "dense-odirect run failed: %s\n", err.c_str());
         return 2;
     }
+    std::fprintf(stderr, "[GATE DEBUG] Running dense_od_buf...\n");
     if (!gen(dense_od_buf, s_dodb, err)) {
         std::fprintf(stderr, "dense-odirect(no O_DIRECT) run failed: %s\n", err.c_str());
         return 2;
