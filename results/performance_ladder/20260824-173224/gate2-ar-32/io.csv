@@ -1,0 +1,3 @@
+# io_trace v1
+# model=D:\repos\Dreamflash\models\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf arch=deepseek4 n_layer=43 n_threads=8 io_threads=4 o_direct=1 overlap=0
+turn,phase,step,layer,expert,proj,lane,spec,offset,req_bytes,read_bytes,latency_ns

@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-08-24T17:41:24.673718+01:00",
+  "run_count": 1,
+  "ok_count": 0,
+  "runs": [
+    {
+      "run_id": "gate2-ar-32",
+      "stage": "gate2",
+      "label": "AR baseline",
+      "tokens": 32,
+      "cache_mb": 1500,
+      "ngram_k": null,
+      "prefetch_layers": null,
+      "overlap": false,
+      "status": "engine_failed",
+      "engine_returncode": 3221225477,
+      "report": {
+        "cache": {
+          "metrics_reported_final_pct": null,
+          "metrics_reported_final_rate": null,
+          "metrics_reported_mean_pct": null,
+          "metrics_reported_samples": 0,
+          "route_dropped_rows": 0,
+          "route_residency_hit_rate": null,
+          "route_residency_hit_rate_excluding_dropped": null,
+          "route_residency_hits": 0,
+          "route_rows": 0
+        },
+        "files": {
+          "io": "results\\gpu-2-repro-2\\gate2-ar-32\\io.csv",
+          "metrics": "results\\gpu-2-repro-2\\gate2-ar-32\\metrics.csv",
+          "route": "results\\gpu-2-repro-2\\gate2-ar-32\\route.csv"
+        },
+        "io": {
+          "demand_read_bytes": 0,
+          "demand_requested_bytes": 0,
+          "latency_ns_sum": 0,
+          "metadata": {
+            "arch": "deepseek4",
+            "io_threads": "4",
+            "model": "D:\\repos\\Dreamflash\\models\\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+            "n_layer": "43",
+            "n_threads": "2",
+            "o_direct": "1",
+            "overlap": "0"
+          },
+          "read_bytes": 0,
+          "read_gb": 0.0,
+          "read_mib": 0.0,
+          "requested_bytes": 0,
+          "requested_gb": 0.0,
+          "row_count": 0,
+          "spec_read_bytes": 0,
+          "spec_requested_bytes": 0
+        },
+        "metadata": {
+          "arch": "deepseek4",
+          "dense_bytes": "174509656",
+          "expert_bytes": "7077888",
+          "io_threads": "4",
+          "layer": "42",
+          "model": "D:\\repos\\Dreamflash\\models\\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+          "n_expert": "160",
+          "n_expert_used": "6",
+          "n_layer": "43",
+          "n_threads": "2",
+          "o_direct": "1",
+          "overlap": "0"
+        },
+        "metrics": {
+          "decode_duration_s": null,
+          "read_bytes": 0,
+          "read_gb": 0.0,
+          "read_mib": 0.0,
+          "token_count": 0
+        },
+        "metrics_summary": {},
+        "route": {
+          "expert_payload_bytes": 0,
+          "expert_payload_gb": 0.0,
+          "metadata": {
+            "arch": "deepseek4",
+            "dense_bytes": "174509656",
+            "expert_bytes": "7077888",
+            "layer": "42",
+            "model": "D:\\repos\\Dreamflash\\models\\DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+            "n_expert": "160",
+            "n_expert_used": "6",
+            "n_layer": "43"
+          },
+          "row_count": 0,
+          "unique_route_keys": 0
+        },
+        "schema_version": 1,
+        "status": "insufficient_evidence",
+        "throughput": null,
+        "warnings": [
+          "no per-token metric rows; throughput gates are unavailable"
+        ]
+      },
+      "throughput": null,
+      "artifacts": {
+        "run_dir": "results\\gpu-2-repro-2\\gate2-ar-32",
+        "stdout": "results\\gpu-2-repro-2\\gate2-ar-32\\stdout.txt",
+        "stderr": "results\\gpu-2-repro-2\\gate2-ar-32\\stderr.txt",
+        "metrics": "results\\gpu-2-repro-2\\gate2-ar-32\\metrics.csv",
+        "route": "results\\gpu-2-repro-2\\gate2-ar-32\\route.csv",
+        "io": "results\\gpu-2-repro-2\\gate2-ar-32\\io.csv",
+        "evaluation": "results\\gpu-2-repro-2\\gate2-ar-32\\evaluation.json",
+        "windows": "results\\gpu-2-repro-2\\gate2-ar-32\\windows.csv",
+        "manifest": "results\\gpu-2-repro-2\\gate2-ar-32\\run.json",
+        "evaluator_stdout": "results\\gpu-2-repro-2\\gate2-ar-32\\evaluator.stdout.txt",
+        "evaluator_stderr": "results\\gpu-2-repro-2\\gate2-ar-32\\evaluator.stderr.txt"
+      },
+      "evaluator_returncode": 2
+    }
+  ],
+  "output_dir": "results\\gpu-2-repro-2",
+  "requested_run_ids": [
+    "gate2-ar-32"
+  ]
+}
