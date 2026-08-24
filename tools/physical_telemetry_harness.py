@@ -335,7 +335,11 @@ if os.name == "nt":
 
 
 class _PdhQuery:
-    def __init__(self, scalar_paths: dict[str, tuple[str, bool]], array_paths: dict[str, tuple[str, bool]]) -> None:
+    def __init__(
+        self,
+        scalar_paths: dict[str, tuple[str, bool]],
+        array_paths: dict[str, tuple[str, bool]],
+    ) -> None:
         if os.name != "nt":
             raise OSError("Windows PDH is available only on Windows")
         self._pdh = ctypes.WinDLL("pdh")
@@ -591,7 +595,11 @@ def _build_parser() -> argparse.ArgumentParser:
         nargs=argparse.REMAINDER,
         help="Launch and monitor a benchmark command after this option",
     )
-    parser.add_argument("--metrics-file", type=Path, help="Live cumulative JSON counters from the benchmark")
+    parser.add_argument(
+        "--metrics-file",
+        type=Path,
+        help="Live cumulative JSON counters from the benchmark",
+    )
     parser.add_argument("--output", type=Path, default=Path("results/physical_telemetry.json"))
     parser.add_argument("--duration", type=float, default=60.0)
     parser.add_argument("--interval", type=float, default=1.0)

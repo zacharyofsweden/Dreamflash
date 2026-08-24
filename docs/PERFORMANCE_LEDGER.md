@@ -1,6 +1,6 @@
 # Dreamflash Performance Ledger & Physical-Unit Audit
 
-The machine-readable ledger is [results/PERFORMANCE_LEDGER.json](/C:/Users/zacha/repos/Dreamflash/results/PERFORMANCE_LEDGER.json). It is schema version 2. The benchmark throughput rows are retained for continuity, but the physical byte fields are explicitly marked `modeled_audit_pending_capture` until a live Windows capture from [tools/physical_telemetry_harness.py](/C:/Users/zacha/repos/Dreamflash/tools/physical_telemetry_harness.py) replaces them.
+The machine-readable ledger is [results/PERFORMANCE_LEDGER.json](/C:/Users/zacha/repos/Dreamflash/results/PERFORMANCE_LEDGER.json). It is schema version 2. The benchmark throughput rows are retained for continuity, but the physical byte fields are explicitly marked `modeled_audit_pending_capture` until a live Windows capture from [tools/physical_telemetry_harness.py](/C:/Users/zacha/repos/Dreamflash/tools/physical_telemetry_harness.py) replaces them. Every gate value in this legacy matrix is a modeled replay result; no hardware gate is passed by this file.
 
 ## Unit correction
 
@@ -22,7 +22,7 @@ The throughput gate uses non-overlapping 1-second accepted-token windows:
 - 30 tok/s hard gate: `P(window >= 30) >= 0.99`.
 - 40 tok/s stretch gate: `P(window >= 40) >= 0.99`.
 
-| Configuration | Mean tok/s | p1 tok/s | Worst 1s | P(≥30) | P(≥40) | VRAM hit | Host RAM hit | SSD miss | 30 gate | 40 gate |
+| Configuration | Mean tok/s | p1 tok/s | Worst 1s | P(≥30) modeled | P(≥40) modeled | VRAM hit | Host RAM hit | SSD miss | 30 gate modeled | 40 gate modeled |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: | :---: |
 | Target AR Baseline | 18.03 | 16.49 | 16.46 | 0.0% | 0.0% | 45.0% | 35.0% | 20.0% | ❌ | ❌ |
 | FreeToken-Style Cache Only | 22.23 | 20.69 | 20.66 | 0.0% | 0.0% | 62.0% | 26.0% | 12.0% | ❌ | ❌ |

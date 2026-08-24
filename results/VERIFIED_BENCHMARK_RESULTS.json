@@ -5,8 +5,8 @@
     "13-16": "DFlash2, MTP, N-Gram, and pass-level deduplication verification",
     "21-22": "measured-input roofline ceiling analysis for 50, 60, and 75 tok/s"
   },
-  "generated_at_utc": "2026-08-24T11:05:36.324015+00:00",
-  "git_revision": "e693f86c1d88b5d5f8825f96e353d46abaa5bfae",
+  "generated_at_utc": "2026-08-24T11:46:59.433999+00:00",
+  "git_revision": "10e580aa7c8d4aa29f719d4930c8a7b4391c00bf",
   "command": [
     "python",
     "tools/verify_40tps.py"

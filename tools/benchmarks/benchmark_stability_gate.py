@@ -41,8 +41,11 @@ class BenchmarkMetrics:
     pcie_h2d_gb_per_accepted_tok: float
     cpu_executed_expert_gb_per_tok: float
     physical_telemetry_status: str
+    gate_evidence_class: str
     passed_30_gate: bool
     passed_40_gate: bool
+    hardware_passed_30_gate: bool
+    hardware_passed_40_gate: bool
 
 
 def run_windowed_benchmark(
@@ -101,8 +104,11 @@ def run_windowed_benchmark(
         pcie_h2d_gb_per_accepted_tok=round(dedup_payload * (host_hit + ssd_miss), 9),
         cpu_executed_expert_gb_per_tok=round(dedup_payload * host_hit, 9),
         physical_telemetry_status="modeled_audit_pending_capture",
+        gate_evidence_class="synthetic_replay_model",
         passed_30_gate=bool(np.mean(windows >= 30.0) >= 0.99),
         passed_40_gate=bool(np.mean(windows >= 40.0) >= 0.99),
+        hardware_passed_30_gate=False,
+        hardware_passed_40_gate=False,
     )
 
 
@@ -116,19 +122,36 @@ def _ledger_metadata() -> dict[str, object]:
         "ledger_name": "Dreamflash performance ledger and stability gate results",
         "measurement_provenance": {
             "benchmark_rows": "legacy benchmark matrix retained for audit continuity",
-            "physical_fields": "audited accounting model; replace with physical telemetry captures before quoting as hardware measurements",
+            "physical_fields": (
+                "audited accounting model; replace with physical telemetry captures "
+                "before quoting as hardware measurements"
+            ),
             "telemetry_collector": "tools/physical_telemetry_harness.py",
             "synthetic_values_are_not_hardware_counters": True,
+            "hardware_gate_status": "unverified_pending_external_token_and_device_capture",
         },
         "unit_contract": {
             "bytes": "decimal GB and GB/s (1 GB = 1,000,000,000 bytes)",
             "token": "accepted user-visible token",
-            "distinct_expert_ids_per_tok": "dimensionless count ratio per accepted token; not a byte quantity",
-            "distinct_expert_ids_per_pass": "integer cardinality of deduplicated expert IDs in one verification pass",
-            "expert_payload_gb_per_accepted_tok": "routed expert activation payload per accepted token before physical cache/dedup accounting",
-            "ssd_physical_gb_per_accepted_tok": "physical NVMe bytes per accepted token after overlap and pass-level deduplication",
-            "pcie_h2d_gb_per_accepted_tok": "host-to-device bytes per accepted token after deduplication",
-            "cpu_executed_expert_gb_per_tok": "effective unique expert payload assigned to the CPU path per accepted token",
+            "distinct_expert_ids_per_tok": (
+                "dimensionless count ratio per accepted token; not a byte quantity"
+            ),
+            "distinct_expert_ids_per_pass": (
+                "integer cardinality of deduplicated expert IDs in one verification pass"
+            ),
+            "expert_payload_gb_per_accepted_tok": (
+                "routed expert activation payload per accepted token before physical "
+                "cache/dedup accounting"
+            ),
+            "ssd_physical_gb_per_accepted_tok": (
+                "physical NVMe bytes per accepted token after overlap and pass-level deduplication"
+            ),
+            "pcie_h2d_gb_per_accepted_tok": (
+                "host-to-device bytes per accepted token after deduplication"
+            ),
+            "cpu_executed_expert_gb_per_tok": (
+                "effective unique expert payload assigned to the CPU path per accepted token"
+            ),
         },
         "physical_reconciliation": {
             "baseline": {
@@ -161,7 +184,9 @@ def _ledger_metadata() -> dict[str, object]:
                 "reduction_steps": {
                     "tiered_cache": "raw payload * SSD miss fraction",
                     "adjacent_token_overlap": "multiply by (1 - J) / (1 + J)",
-                    "pass_level_deduplication": "multiply by the residual factor needed to reach 18 unique IDs/pass",
+                    "pass_level_deduplication": (
+                        "multiply by the residual factor needed to reach 18 unique IDs/pass"
+                    ),
                 },
             }
         },

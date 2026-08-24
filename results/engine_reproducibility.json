@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "investigation_date": "2026-08-24",
+  "verdict": "real_target_only_run_succeeded_via_bmoe",
+  "simulation_used_as_evidence": false,
+  "model_files_modified": false,
+  "model": {
+    "path": "C:\\Users\\zacha\\dreamflash\\models\\DeepSeek-V4-Flash-80G-imatrix-0731.gguf",
+    "size_bytes": 70864186112,
+    "size_gib": 65.99741697311401,
+    "gguf_version": 3,
+    "tensor_count": 1328,
+    "kv_count": 60,
+    "data_offset": 5334720,
+    "max_tensor_end": 70864186112,
+    "tail_bytes": 0,
+    "invalid_tensor_count": 0,
+    "focus_tensor": {
+      "name": "blk.2.ffn_down_exps.weight",
+      "shape": [2048, 4096, 160],
+      "type": "Q4_K",
+      "absolute_offset": 3254742720,
+      "bytes": 754974720,
+      "end": 4009717440,
+      "overrun_bytes": -66854468672
+    },
+    "loader_metadata": {
+      "architecture": "deepseek4",
+      "base_model": "DeepSeek V4 Flash 0731",
+      "expert_count": 160,
+      "expert_used_count": 6,
+      "block_count": 43
+    }
+  },
+  "fixture_audit": {
+    "DSV4-Flash-DSpark-draft-bf16.gguf": {"size_bytes": 10896056800, "tensor_count": 81, "invalid_tensor_count": 0},
+    "DSV4-Flash-DSpark-draft-bf16-tl40.gguf": {"size_bytes": 10896056800, "tensor_count": 81, "invalid_tensor_count": 0},
+    "DSV4-Flash-DSpark-draft-Q8_0.gguf": {"size_bytes": 3424649216, "tensor_count": 81, "invalid_tensor_count": 79, "focus_tensor_overrun_bytes": 5707408800},
+    "DSV4-Flash-DSpark-draft-Q8_0-tl40.gguf": {"size_bytes": 3424649216, "tensor_count": 81, "invalid_tensor_count": 79, "focus_tensor_overrun_bytes": 5707408800}
+  },
+  "prior_reported_oob": {
+    "artifact": "results/traces/capture_attempt.json",
+    "model_filename": "DeepSeek-V4-Flash-REAP-IQ2XXS-w2Q2K-AProjQ8-OutQ8-chat-v2.gguf",
+    "tensor": "blk.2.ffn_down_exps.weight",
+    "loader_error": "tensor 'blk.2.ffn_down_exps.weight' data is not within the file bounds, model is corrupted or incomplete",
+    "return_code": 1
+  },
+  "engine": {
+    "name": "BigMoeOnEdge bmoe-cli HIP",
+    "binary": "C:\\Users\\zacha\\BigMoeOnEdge\\build-hip\\bin\\bmoe-cli.exe",
+    "version": "0.19.0",
+    "architecture_supported": "deepseek4",
+    "gpu": "AMD Radeon RX 7700 XT gfx1101",
+    "source_commit": "d2664a7"
+  },
+  "run": {
+    "prompt": "OK",
+    "requested_tokens": 1,
+    "temperature": 0,
+    "speculation": "off",
+    "draft_flags": [],
+    "started_utc": "2026-08-24T11:32:21.9565637Z",
+    "ended_utc": "2026-08-24T11:33:33.6307502Z",
+    "wall_bound_seconds": 120,
+    "exit_code": 0,
+    "generated_text": "\",\n",
+    "metrics": {
+      "progress_records": 1,
+      "route_rows": 516,
+      "io_rows": 1473,
+      "cache_hit_pct": 0.0,
+      "cache_resident_mib": 1492.1,
+      "cache_evictions": 343,
+      "cache_rereads": 31,
+      "read_mib": 2228.13,
+      "mtp_batch": 1,
+      "mtp_drafted": 0,
+      "mtp_accepted": 0,
+      "mtp_decodes": 1,
+      "io_spec_rows": 0,
+      "route_residency_miss_rows": 516
+    }
+  },
+  "timestamps": {
+    "direct_engine_fields": ["step", "wall_ms"],
+    "derived_event_file": "results/engine_repro_bmoe_target_run2_events.jsonl",
+    "derived_elapsed_timestamp_s": 12.9813,
+    "derived_event_accepted": 1,
+    "absolute_timestamp_emitted": false,
+    "individual_speculative_acceptance_timestamp_emitted": false
+  },
+  "artifacts": {
+    "stdout": "results/engine_repro_bmoe_target_run2_stdout.txt",
+    "stderr": "results/engine_repro_bmoe_target_run2_stderr.txt",
+    "metrics": "results/engine_repro_bmoe_target_run2_metrics.csv",
+    "route_trace": "results/engine_repro_bmoe_target_run2_route.csv",
+    "io_trace": "results/engine_repro_bmoe_target_run2_io.csv",
+    "derived_events": "results/engine_repro_bmoe_target_run2_events.jsonl"
+  },
+  "other_engine": {
+    "binary": "C:\\Users\\zacha\\dreamflash\\winport\\ds4.exe",
+    "inspect_exit_code": 1,
+    "blocker": "required metadata key is missing: deepseek4.vocab_size",
+    "smallest_external_artifact": "DS4-compatible GGUF with deepseek4.vocab_size=129280 or rebuilt DS4 binary using the source fallback"
+  },
+  "checks": [
+    {"command": "python C:\\Users\\zacha\\dreamflash\\gguf_check.py", "exit_code": 0},
+    {"command": "bmoe-cli --version with HIP/ROCm DLL paths", "exit_code": 0},
+    {"command": "bmoe-cli --list-archs with HIP/ROCm DLL paths", "exit_code": 0},
+    {"command": "ds4.exe --help with winport and ROCm 7.1 on PATH", "exit_code": 0},
+    {"command": "authoritative_events.py over the real BMOE progress file", "exit_code": 0}
+  ]
+}

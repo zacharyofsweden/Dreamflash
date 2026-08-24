@@ -1,0 +1,11 @@
+BMOE_LOAD {"mb":2228.13,"ms":2561.3}
+BMOE_PROGRESS {"step":1,"steps":1,"wall_ms":12981.3,"io_ms":2561.3,"compute_ms":10323.4,"mgmt_ms":96.7,"stall_ms":0.0,"read_mb":2228.13,"cache_hit_pct":0.0,"majflt":0,"cpu_ms":0.0,"dense_resident_frac":-1.000,"delta_reasoning":"","delta_text":"\",\n"}
+=== answer ===
+",
+
+=== perf ===
+generation: 1 tokens, 13.110 s/token (effective: 0.076 tok/s | raw decode: 0.077 tok/s | 1% low: 0.077 tok/s | p99 gap: 12982.52 ms | max gap: 12982.52 ms)
+prefill: 1 tokens, 24.676 s (0.0 tok/s) | model load 32.114 s | TTFT 56.790 s
+moe-stream: read 2228.1 MiB (2228.13 MiB/token), decode 13.110 s/token (compute 10.452 + cache mgmt 0.097 + flash I/O 2.561 s/token, 870 MiB/s)
+moe-cache: 0.0% hit, resident 1492.1 MiB
+moe-cache: 343 evictions, 31 re-reads (31.0/token) — bytes the cache had already paid for once

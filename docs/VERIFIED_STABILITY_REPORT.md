@@ -1,6 +1,6 @@
 # Verified Stability and Physical Ceiling Report
 
-Generated: `2026-08-24T11:05:36.324015+00:00`
+Generated: `2026-08-24T11:46:59.433999+00:00`
 Evidence mode: **replay** (`synthetic_replay`)
 
 > This report distinguishes deterministic replay from externally supplied token events. A replay gate result is an evaluated model outcome, not a hardware throughput claim.
